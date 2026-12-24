@@ -1,0 +1,54 @@
+import AppKit
+
+// Exercise both directions on connected screens without capturing any desktop pixels.
+// Invisible, mouse-transparent surfaces receive events only through direct test calls.
+func testDisplays(_ image: CGImage) {
+  let screens = NSScreen.screens
+  guard let first = screens.first, let second = screens.dropFirst().first else {
+    print("SKIP cross-display routing: one screen")
+    return
+  }
+  for (origin, target) in [(first, second), (second, first)] {
+    for long in [false, true] {
+      func choice(_ display: NSScreen) -> App.Candidate {
+        let rect = CGRect(x: display.frame.midX - 400, y: display.frame.midY - 250,
+                          width: 800, height: 500)
+        let w = Surface(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
+        w.alphaValue = 0
+        w.ignoresMouseEvents = true
+        w.isReleasedWhenClosed = false
+        w.contentView = Canvas(frame: CGRect(origin: .zero, size: rect.size), image: image, long: long)
+        return App.Candidate(surface: w, display: display, source: nil)
+      }
+      let a = choice(origin), b = choice(target)
+      let pt = CGPoint(x: origin.frame.midX, y: origin.frame.midY)
+      app.stage([a,b], pointer: pt)
+      precondition(app.window === a.surface && a.surface.isVisible && b.surface.isVisible)
+      let v = b.surface.contentView as! Canvas
+      func event(_ type: NSEvent.EventType, _ x: Int, _ y: Int) -> NSEvent {
+        NSEvent.mouseEvent(with: type, location: v.convert(CGPoint(x: x, y: y), to: nil),
+          modifierFlags: [], timestamp: 0, windowNumber: b.surface.windowNumber, context: nil,
+          eventNumber: 1, clickCount: 1, pressure: 1)!
+      }
+      let down = event(.leftMouseDown, 45, 60)
+      precondition(v.acceptsFirstMouse(for: down))
+      v.mouseDown(with: down)
+      precondition(app.candidates.isEmpty && !a.surface.isVisible && b.surface.isVisible)
+      precondition(app.screen === target && app.window === b.surface)
+      precondition(app.scale == target.backingScaleFactor && b.surface.firstResponder === v)
+      v.mouseDragged(with: event(.leftMouseDragged, 350, 260))
+      v.mouseUp(with: event(.leftMouseUp, 350, 260))
+      precondition(v.region == CGRect(x:45,y:60,width:305,height:200))
+      if !long { precondition(v.render()?.width == 610 && !v.bar.isHidden) }
+      app.cancel()
+      precondition(!b.surface.isVisible)
+      app.stage([b,a], pointer: pt)
+      let escape = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+        timestamp: 0, windowNumber: a.surface.windowNumber, context: nil,
+        characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
+      (a.surface.contentView as! Canvas).keyDown(with: escape)
+      precondition(app.candidates.isEmpty && app.window == nil && !a.surface.isVisible && !b.surface.isVisible)
+      print("PASS \(origin.localizedName) -> \(target.localizedName) long=\(long), selection + Esc")
+    }
+  }
+}

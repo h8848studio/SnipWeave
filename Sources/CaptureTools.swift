@@ -26,6 +26,15 @@ extension Canvas {
     hoverRect = long ? .zero : targets.first { $0.contains(p) } ?? .zero
     needsDisplay = true
   }
+  override func mouseEntered(with event: NSEvent) {
+    if !app.candidates.isEmpty { hover(at: convert(event.locationInWindow, from: nil)) }
+  }
+  override func mouseExited(with event: NSEvent) {
+    guard !app.candidates.isEmpty else { return }
+    hoverRect = .zero
+    cursorPoint = nil
+    needsDisplay = true
+  }
   override func mouseMoved(with event: NSEvent) {
     hover(at: convert(event.locationInWindow, from: nil))
   }

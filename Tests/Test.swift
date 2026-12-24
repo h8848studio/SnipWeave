@@ -100,6 +100,7 @@ func testRender() {
   c.fill(CGRect(x: 0, y: 500, width: 1600, height: 500))
   c.setFillColor(gray: 0, alpha: 1)
   c.fill(CGRect(x: 0, y: 0, width: 1600, height: 500))
+  testDisplays(c.makeImage()!)
   let preview = StripPreview(frame: CGRect(x: 0, y: 0, width: 160, height: 340))
   let previewWindow = Surface(
     contentRect: preview.frame, styleMask: .borderless, backing: .buffered, defer: false)

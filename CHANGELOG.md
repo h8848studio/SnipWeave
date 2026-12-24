@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1 — Public preview
+
+- Choose a display after triggering area or scrolling capture. Start a selection on one display to dismiss the others, or press Esc before selecting to cancel everywhere.
+- Use the selected display’s scale, window targets and capture filter for editing and scrolling. Each selection stays on one display.
+- Add regression tests for both directions on a two-display setup.
+
 ## 0.9.0 — Public preview
 
 - Introduce SnipWeave by H8848 Studio with bundle ID `studio.h8848.snipweave`. Previous settings, permissions and login items do not migrate automatically.

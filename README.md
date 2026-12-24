@@ -2,7 +2,7 @@
 <h1 align="center">SnipWeave</h1>
 <p align="center"><strong>Scrolled too far? Scroll back to trim.</strong><br>A native Mac screenshot tool with inline annotation, double-click copy and on-device OCR.</p>
 
-<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.0"><strong>Download v0.9.0 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.1"><strong>Download v0.9.1 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
 
 ![Scroll down to extend a 420 px capture to 1,380 px, then back up to trim it to 1,060 px](docs/demos/scroll.gif)
 
@@ -36,6 +36,8 @@ Quit older copies first. Look for the framed **S** in the menu bar. Grant SnipWe
 | Pick a color / draw a magnifier | P / M |
 | Copy / save / cancel | Double-click or Return / ⌘S / Esc |
 
+**Multiple displays (new in 0.9.1):** Press ⇧⌘A or ⇧⌘S on one display, then move to another before dragging. The first mouse press locks the capture to that display and dismisses the other overlays. A selection cannot span displays. Press Esc before selecting to cancel everywhere.
+
 **Scrolling:** Select just the moving content, excluding fixed bars. Wait for the preview, then scroll down slowly. Scroll back up to trim. Choose **Finish & Edit** to annotate the full image. Repetitive rows, animation, blank areas and fast jumps can cause mismatches. If the height stops growing, scroll back slightly. Check the result before sharing. The limit is 32,000 pixels high or 45 megapixels.
 
 **Already have an image?** Choose **Edit Clipboard Image…**. Pin the result above other windows, add a background, or copy the edited image. In **Settings** you can change capture shortcuts, reorder tools, customize backgrounds and choose English, Simplified Chinese or the system default.
@@ -63,7 +65,7 @@ bash Scripts/test.sh          # also exercises UI and Vision in a graphical sess
 bash Scripts/package.sh       # builds a DMG and SHA-256 file in dist/
 ```
 
-Tests and releases target arm64 only. Intel Macs are not supported. Physical multi-monitor testing is still pending.
+Tests and releases target arm64 only. Intel Macs are not supported.
 
 The default build uses an ad hoc signature, not Developer ID or Apple notarization. A rebuild may require renewed screen recording permission. Set `SNIPWEAVE_SIGN_IDENTITY` to an existing local code signing identity to use it instead. The packaging script does not notarize, upload or publish anything. Do not replace an existing installation without backing it up.
 

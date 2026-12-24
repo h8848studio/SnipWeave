@@ -33,6 +33,11 @@ class Canvas: NSView {
     photo = NSImage(cgImage: image, size: frame.size)
     super.init(frame: frame)
     makeBar()
+    if !stitched {
+      addTrackingArea(NSTrackingArea(rect: .zero,
+        options: [.activeAlways, .mouseEnteredAndExited, .mouseMoved, .inVisibleRect],
+        owner: self, userInfo: nil))
+    }
   }
   required init?(coder: NSCoder) { fatalError() }
   var handles: [CGPoint] {
@@ -173,7 +178,10 @@ class Canvas: NSView {
     return CGPoint(
       x: max(0, min(bounds.width, p.x.rounded())), y: max(0, min(bounds.height, p.y.rounded())))
   }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { !stitched }
+
   override func mouseDown(with e: NSEvent) {
+    if let surface = window as? Surface, !stitched { app.choose(surface) }
     commit()
     let p = point(e)
     palette.isHidden = true

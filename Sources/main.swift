@@ -148,10 +148,54 @@ class App: NSObject, NSApplicationDelegate {
   }
   @objc func still() { begin(false) }
   @objc func longShot() { begin(true) }
-  func begin(_ long: Bool) {
-    guard !busy, window == nil, panel == nil,
-      let s = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
+  // Retain all overlays until the first press, not just the one with keyboard focus.
+  struct Candidate {
+    let surface: Surface
+    let display: NSScreen
+    let source: SCContentFilter?
+  }
+  private(set) var candidates: [Candidate] = []
+
+  func stage(_ choices: [Candidate], pointer: CGPoint) {
+    guard let active = choices.first(where: { $0.display.frame.contains(pointer) }) ?? choices.first
     else { return }
+    candidates = choices
+    window = active.surface
+    for choice in choices {
+      let w = choice.surface
+      w.makeFirstResponder(w.contentView)
+      if w !== active.surface { w.orderFrontRegardless() }
+    }
+    NSApp.activate(ignoringOtherApps: true)
+    active.surface.makeKeyAndOrderFront(nil)
+    if let v = active.surface.contentView as? Canvas {
+      v.hover(at: v.convert(active.surface.convertPoint(fromScreen: pointer), from: nil))
+    }
+  }
+
+  func choose(_ w: Surface) {
+    guard let choice = candidates.first(where: { $0.surface === w }) else { return }
+    screen = choice.display
+    scale = choice.display.backingScaleFactor
+    filter = choice.source
+    window = w
+    w.makeKey()
+    w.makeFirstResponder(w.contentView)
+    dismissCandidates(except: w)
+  }
+
+  private func dismissCandidates(except keep: Surface? = nil) {
+    let pending = candidates
+    candidates.removeAll()
+    for choice in pending where choice.surface !== keep { choice.surface.orderOut(nil) }
+  }
+
+  func applicationDidChangeScreenParameters(_ notification: Notification) {
+    if !candidates.isEmpty || panel != nil || (busy && window == nil) { cancel() }
+  }
+
+  func begin(_ long: Bool) {
+    guard !busy, window == nil, panel == nil else { return }
     guard CGPreflightScreenCaptureAccess() else {
       privacy()
       return
@@ -159,47 +203,53 @@ class App: NSObject, NSApplicationDelegate {
     preferences?.orderOut(nil)
     welcome?.orderOut(nil)
     busy = true
-    screen = s
-    scale = s.backingScaleFactor
     previous = NSWorkspace.shared.frontmostApplication
+    let generation = token
     Task { @MainActor in
       defer { busy = false }
       do {
         try await Task.sleep(nanoseconds: 180_000_000)
         let content = try await SCShareableContent.excludingDesktopWindows(
           false, onScreenWindowsOnly: false)
-        guard let id = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
-          let d = content.displays.first(where: { $0.displayID == id.uint32Value })
-        else {
+        guard generation == token else { return }
+        let excluded = content.applications.filter { $0.processID == getpid() }
+        let allowed = Set(content.windows.map { $0.windowID })
+        var choices = [Candidate]()
+        // Finish every snapshot before ordering any window on screen.
+        for s in NSScreen.screens {
+          guard let id = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
+            let d = content.displays.first(where: { $0.displayID == id.uint32Value })
+          else { continue }
+          let f = SCContentFilter(display: d, excludingApplications: excluded, exceptingWindows: [])
+          let bounds = CGRect(origin: .zero, size: s.frame.size)
+          let image = try await frame(f, bounds, scale: s.backingScaleFactor)
+          guard generation == token else { return }
+          let w = Surface(contentRect: s.frame, styleMask: .borderless, backing: .buffered, defer: false)
+          w.level = .screenSaver
+          w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+          w.isReleasedWhenClosed = false
+          w.acceptsMouseMovedEvents = true
+          let v = Canvas(frame: bounds, image: image, long: long)
+          if !long {
+            v.targets = windowTargets(display: CGDisplayBounds(d.displayID), allowed: allowed)
+          }
+          w.contentView = v
+          choices.append(Candidate(surface: w, display: s, source: f))
+        }
+        guard !choices.isEmpty else {
+          previous = nil
           alert(L("未找到当前显示器"))
           return
         }
-        let f = SCContentFilter(
-          display: d,
-          excludingApplications: content.applications.filter { $0.processID == getpid() },
-          exceptingWindows: [])
-        filter = f
-        let image = try await frame(f, CGRect(origin: .zero, size: s.frame.size))
-        let w = Surface(
-          contentRect: s.frame, styleMask: .borderless, backing: .buffered, defer: false)
-        w.level = .screenSaver
-        w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        w.isReleasedWhenClosed = false
-        let v = Canvas(frame: CGRect(origin: .zero, size: s.frame.size), image: image, long: long)
-        if !long {
-          v.targets = windowTargets(display: CGDisplayBounds(id.uint32Value), allowed: Set(content.windows.map { $0.windowID }))
-        }
-        w.acceptsMouseMovedEvents = true
-        window = w
-        w.contentView = v
-        NSApp.activate(ignoringOtherApps: true)
-        w.makeKeyAndOrderFront(nil)
-        w.makeFirstResponder(v)
-        v.hover(at: v.convert(w.mouseLocationOutsideOfEventStream, from: nil))
-      } catch { alert((UILanguage.english ? "Capture failed: " : "截图失败：") + error.localizedDescription) }
+        stage(choices, pointer: NSEvent.mouseLocation)
+      } catch {
+        guard generation == token else { return }
+        previous = nil
+        alert((UILanguage.english ? "Capture failed: " : "截图失败：") + error.localizedDescription)
+      }
     }
   }
-  func frame(_ f: SCContentFilter, _ r: CGRect) async throws -> CGImage {
+  func frame(_ f: SCContentFilter, _ r: CGRect, scale: CGFloat) async throws -> CGImage {
     let c = SCStreamConfiguration()
     c.sourceRect = r
     c.width = Int(r.width * scale)
@@ -210,6 +260,7 @@ class App: NSObject, NSApplicationDelegate {
   @objc func cancel() {
     token += 1
     closeHUD()
+    dismissCandidates(except: window)
     window?.orderOut(nil)
     window = nil
     join = nil
@@ -280,7 +331,7 @@ class App: NSObject, NSApplicationDelegate {
       while token == key {
         do {
           let finalSample = finishRequested
-          let im = try await frame(f, r)
+          let im = try await frame(f, r, scale: scale)
           guard token == key else { return }
           let old = join
           let (updated, msg, thumb) = await Task.detached(priority: .userInitiated) {

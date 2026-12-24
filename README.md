@@ -71,6 +71,10 @@ The default build uses an ad hoc signature, not Developer ID or Apple notarizati
 
 [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
+## Community
+
+[LINUX DO](https://linux.do/) · Sincerity, kindness, unity, and professionalism.
+
 ---
 
 <p align="center"><img src="docs/brand/H8848-Studio.png" width="228" alt="H8848 Studio"></p>

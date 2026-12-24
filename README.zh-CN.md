@@ -71,6 +71,10 @@ bash Scripts/package.sh       # 生成 DMG 和 SHA-256 校验文件到 dist/
 
 [参与开发](CONTRIBUTING.md) · [版本记录](CHANGELOG.md) · [MIT 开源协议](LICENSE)
 
+## 社区交流
+
+[LINUX DO](https://linux.do/) · 真诚、友善、团结、专业
+
 ---
 
 <p align="center"><img src="docs/brand/H8848-Studio.png" width="228" alt="H8848 Studio"></p>

@@ -239,11 +239,14 @@ enum Recognition {
            !languages.contains(match) { languages.append(match) }
       }
       if !languages.isEmpty { request.recognitionLanguages = languages }
+      // Older Vision SDKs choose the compute device for the Swift recovery API.
+      #if canImport(Vision, _version: 9.3.1)
       for (stage, devices) in request.supportedComputeStageDevices {
         for device in devices {
           if case .cpu = device { request.setComputeDevice(device, for: stage); break }
         }
       }
+      #endif
       try Task.checkCancellation()
       if let observations = try? await request.perform(on: strip), !observations.isEmpty {
         return observations.compactMap { observation in

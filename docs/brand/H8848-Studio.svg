@@ -28,7 +28,11 @@
   </g>
   <!-- Custom geometric numerals. -->
   <g transform="translate(154 27)" fill="#fff" fill-rule="evenodd">
-    <path d="M0 0H13V22H37V0H50V57H37V34H13V57H0Z"/>
+    <!-- Mountain H, aligned with the numeral cap height. -->
+    <g transform="translate(-8 -3.8) scale(0.61 0.63333)">
+      <path fill="#fff" d="M0 6H20V46L0 66ZM76 6H96V60L76 40ZM0 96V76L34 42L44 52L64 27L96 70V96H76V76L64 59L46 81L34 70L20 84V96Z"/>
+      <path fill="#fff" d="M25 41L50 9L61 22L43 43L34 34Z"/>
+    </g>
     <path id="eight" transform="translate(60 0)" d="M25 -1C40 -1 48 5 48 15Q48 23 40 27Q50 31 50 41C50 52 40 58 25 58S0 52 0 41Q0 31 10 27Q2 23 2 15C2 5 10 -1 25 -1ZM25 9C18 9 15 12 15 16S18 23 25 23S35 20 35 16S32 9 25 9ZM25 33C17 33 13 36 13 40S17 48 25 48S37 45 37 40S33 33 25 33Z"/>
     <path transform="translate(118 0)" d="M25 -1C40 -1 48 5 48 15Q48 23 40 27Q50 31 50 41C50 52 40 58 25 58S0 52 0 41Q0 31 10 27Q2 23 2 15C2 5 10 -1 25 -1ZM25 9C18 9 15 12 15 16S18 23 25 23S35 20 35 16S32 9 25 9ZM25 33C17 33 13 36 13 40S17 48 25 48S37 45 37 40S33 33 25 33Z"/>
     <path transform="translate(175 0)" d="M0 35L29 0H45V34H53V45H45V57H32V45H0ZM14 34H32V12Z"/>

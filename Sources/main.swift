@@ -146,8 +146,8 @@ class App: NSObject, NSApplicationDelegate {
     NSWorkspace.shared.open(
       URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
   }
-  @objc func still() { begin(false) }
-  @objc func longShot() { begin(true) }
+  @objc func still() { begin(false, dismissMenu: true) }
+  @objc func longShot() { begin(true, dismissMenu: true) }
   // Retain all overlays until the first press, not just the one with keyboard focus.
   struct Candidate {
     let surface: Surface
@@ -190,11 +190,15 @@ class App: NSObject, NSApplicationDelegate {
     for choice in pending where choice.surface !== keep { choice.surface.orderOut(nil) }
   }
 
+  // Cache only display filters. Never reuse desktop pixels or window hit-test data.
+  private var displayFilters = [CGDirectDisplayID: SCContentFilter]()
+
   func applicationDidChangeScreenParameters(_ notification: Notification) {
+    displayFilters.removeAll()
     if !candidates.isEmpty || panel != nil || (busy && window == nil) { cancel() }
   }
 
-  func begin(_ long: Bool) {
+  func begin(_ long: Bool, dismissMenu: Bool = false) {
     guard !busy, window == nil, panel == nil else { return }
     guard CGPreflightScreenCaptureAccess() else {
       privacy()
@@ -208,30 +212,73 @@ class App: NSObject, NSApplicationDelegate {
     Task { @MainActor in
       defer { busy = false }
       do {
-        try await Task.sleep(nanoseconds: 180_000_000)
-        let content = try await SCShareableContent.excludingDesktopWindows(
-          false, onScreenWindowsOnly: false)
-        guard generation == token else { return }
-        let excluded = content.applications.filter { $0.processID == getpid() }
-        let allowed = Set(content.windows.map { $0.windowID })
-        var choices = [Candidate]()
-        // Finish every snapshot before ordering any window on screen.
-        for s in NSScreen.screens {
-          guard let id = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
-            let d = content.displays.first(where: { $0.displayID == id.uint32Value })
-          else { continue }
-          let f = SCContentFilter(display: d, excludingApplications: excluded, exceptingWindows: [])
-          let bounds = CGRect(origin: .zero, size: s.frame.size)
-          let image = try await frame(f, bounds, scale: s.backingScaleFactor)
+        // Only menu actions need time for the system menu to disappear.
+        if dismissMenu {
+          try await Task.sleep(nanoseconds: 180_000_000)
           guard generation == token else { return }
-          let w = Surface(contentRect: s.frame, styleMask: .borderless, backing: .buffered, defer: false)
-          w.level = .screenSaver
-          w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-          w.isReleasedWhenClosed = false
-          w.acceptsMouseMovedEvents = true
+        }
+        let screens = NSScreen.screens.compactMap { s -> (NSScreen, CGDirectDisplayID)? in
+          guard let id = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+          else { return nil }
+          return (s, id.uint32Value)
+        }
+        let refresh = screens.contains { displayFilters[$0.1] == nil }
+        // Warm area captures overlap discovery of current windows with the snapshots.
+        let discovery = Task { () throws -> SCShareableContent? in
+          guard refresh || !long else { return nil }
+          return try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        }
+        defer { discovery.cancel() }
+        if refresh {
+          guard let content = try await discovery.value, generation == token else { return }
+          let excluded = content.applications.filter { $0.processID == getpid() }
+          displayFilters.removeAll()
+          for display in content.displays {
+            displayFilters[display.displayID] = SCContentFilter(
+              display: display, excludingApplications: excluded, exceptingWindows: [])
+          }
+        }
+        let plans = screens.compactMap { s, id -> (NSScreen, SCContentFilter, CGRect, CGFloat, CGRect)? in
+          guard let f = displayFilters[id] else { return nil }
+          return (s, f, CGRect(origin: .zero, size: s.frame.size), s.backingScaleFactor,
+                  CGDisplayBounds(id))
+        }
+        var surfaces = [Surface]()
+        var targets = [CGRect]()
+        // Submit all captures before waiting. Keep screen order independent of completion order.
+        let images = try await withThrowingTaskGroup(of: (Int, CGImage).self) { group in
+          for (index, (_, f, bounds, scale, _)) in plans.enumerated() {
+            group.addTask { @MainActor in
+              try Task.checkCancellation()
+              return (index, try await self.frame(f, bounds, scale: scale))
+            }
+          }
+          // Build hidden windows while ScreenCaptureKit renders; keep them off screen.
+          await Task.yield()
+          for (s, _, _, _, _) in plans {
+            let w = Surface(contentRect: s.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            w.level = .screenSaver
+            w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            w.isReleasedWhenClosed = false
+            w.acceptsMouseMovedEvents = true
+            surfaces.append(w)
+          }
+          if !long, let current = try await discovery.value {
+            targets = visibleWindowRects(allowed: Set(current.windows.map { $0.windowID }))
+          }
+          var results = [Int: CGImage]()
+          for try await (index, image) in group { results[index] = image }
+          return results
+        }
+        guard generation == token else { return }
+        // No surface may become visible until every snapshot has finished.
+        var choices = [Candidate]()
+        for (index, (s, f, bounds, _, displayBounds)) in plans.enumerated() {
+          guard let image = images[index] else { continue }
+          let w = surfaces[index]
           let v = Canvas(frame: bounds, image: image, long: long)
           if !long {
-            v.targets = windowTargets(display: CGDisplayBounds(d.displayID), allowed: allowed)
+            v.targets = windowTargets(display: displayBounds, rects: targets)
           }
           w.contentView = v
           choices.append(Candidate(surface: w, display: s, source: f))
@@ -244,6 +291,7 @@ class App: NSObject, NSApplicationDelegate {
         stage(choices, pointer: NSEvent.mouseLocation)
       } catch {
         guard generation == token else { return }
+        displayFilters.removeAll()
         previous = nil
         alert((UILanguage.english ? "Capture failed: " : "截图失败：") + error.localizedDescription)
       }

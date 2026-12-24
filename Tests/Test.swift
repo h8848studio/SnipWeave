@@ -4,6 +4,13 @@ import CoreImage
 import Foundation
 
 func testJoin() {
+  // A straddling window must keep its front-to-back order on either display.
+  let rects = [CGRect(x: -80, y: 30, width: 160, height: 60),
+               CGRect(x: -200, y: 0, width: 200, height: 100)]
+  precondition(windowTargets(display: rects[1], rects: rects) == [
+    CGRect(x: 120, y: 30, width: 80, height: 60), CGRect(x: 0, y: 0, width: 200, height: 100)])
+  precondition(windowTargets(display: CGRect(x: 0, y: 0, width: 200, height: 100), rects: rects)
+    == [CGRect(x: 0, y: 30, width: 80, height: 60)])
   let c = CGContext(
     data: nil, width: 240, height: 1200, bitsPerComponent: 8, bytesPerRow: 0,
     space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -118,6 +125,7 @@ func testRender() {
   let pointer = CGPoint(x: 100, y: 150)
   v.hover(at: pointer)
   precondition(v.hoverRect == v.targets[0])
+  precondition(!v.subviews.contains { $0 is GlassBar })
   let previewRep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
   v.cacheDisplay(in: v.bounds, to: previewRep)
   for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
@@ -140,7 +148,10 @@ func testRender() {
   let decoded = App.clipboardImage(board)!
   precondition(decoded.width == v.image.width && Rows(decoded).data == Rows(v.image).data)
   print("PASS hover, click, loupe render, Retina nudge, isolated clipboard")
+  let buttonCount = v.bar.arrangedSubviews.count
+  precondition(buttonCount > 0 && v.bar.superview === v)
   v.toolbar()
+  precondition(v.bar.arrangedSubviews.count == buttonCount)
   print("Toolbar", v.bar.frame)
   precondition(v.bar.frame.width > 400)
   let original = v.render()!

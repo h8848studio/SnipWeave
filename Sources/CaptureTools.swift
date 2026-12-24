@@ -2,7 +2,7 @@ import AppKit
 import ImageIO
 
 // Quartz window bounds and Canvas both use a top-left origin.
-func windowTargets(display: CGRect, allowed: Set<CGWindowID>) -> [CGRect] {
+func visibleWindowRects(allowed: Set<CGWindowID>) -> [CGRect] {
   let entries = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
     as? [[String: Any]] ?? []
   return entries.compactMap { info in
@@ -13,6 +13,12 @@ func windowTargets(display: CGRect, allowed: Set<CGWindowID>) -> [CGRect] {
       let dict = info[kCGWindowBounds as String] as? NSDictionary,
       let rect = CGRect(dictionaryRepresentation: dict)
     else { return nil }
+    return rect
+  }
+}
+
+func windowTargets(display: CGRect, rects: [CGRect]) -> [CGRect] {
+  rects.compactMap { rect in
     let visible = rect.intersection(display)
     guard visible.width >= 30, visible.height >= 24 else { return nil }
     return visible.offsetBy(dx: -display.minX, dy: -display.minY)

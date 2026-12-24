@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.3 — Public preview
+
+- Reuse display filters until a screen change or capture error. Refresh window targets on each area capture.
+- Prepare hidden windows during capture and build editing tools only on selection. No background recording.
+
+### Included from 0.9.2 (local only)
+
+- Skip the menu dismissal delay for area and scrolling hotkeys.
+- Capture displays concurrently before showing overlays. Reuse one visible-window list for area selection.
+
 ## 0.9.1 — Public preview
 
 - Choose a display after triggering area or scrolling capture. Start a selection on one display to dismiss the others, or press Esc before selecting to cancel everywhere.

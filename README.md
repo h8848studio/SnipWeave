@@ -2,7 +2,7 @@
 <h1 align="center">SnipWeave</h1>
 <p align="center"><strong>Scrolled too far? Scroll back to trim.</strong><br>A native Mac screenshot tool with inline annotation, double-click copy and on-device OCR.</p>
 
-<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.1"><strong>Download v0.9.1 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.3"><strong>Download v0.9.3 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
 
 ![Scroll down to extend a 420 px capture to 1,380 px, then back up to trim it to 1,060 px](docs/demos/scroll.gif)
 
@@ -17,7 +17,19 @@
 
 ## Try it
 
-**Apple silicon only (M1 or later, ARM64) · macOS 14+.** Apple has not notarized this preview, so macOS may block it. To build from source with Xcode installed, run these commands from the repository root:
+**Faster capture in v0.9.3.** Press ⇧⌘A or ⇧⌘S to capture displays in parallel. Editing tools load after selection. Repeat captures reuse display settings, not screen images. No continuous background recording.
+
+**Apple silicon only (M1 or later, ARM64) · macOS 14+.** Apple has not notarized this preview, so macOS may block it.
+
+Install via the [Homebrew tap](https://github.com/h8848studio/homebrew-tap). If you installed manually, quit the app and move the old copy out of Applications first.
+
+```sh
+brew install --cask h8848studio/tap/snipweave
+```
+
+Already installed via Homebrew? Run `brew update && brew upgrade --cask snipweave`.
+
+Alternatively, install Xcode and build from the repository root:
 
 ```sh
 bash build.sh
@@ -36,7 +48,7 @@ Quit older copies first. Look for the framed **S** in the menu bar. Grant SnipWe
 | Pick a color / draw a magnifier | P / M |
 | Copy / save / cancel | Double-click or Return / ⌘S / Esc |
 
-**Multiple displays (new in 0.9.1):** Press ⇧⌘A or ⇧⌘S on one display, then move to another before dragging. The first mouse press locks the capture to that display and dismisses the other overlays. A selection cannot span displays. Press Esc before selecting to cancel everywhere.
+**Multiple displays:** Press ⇧⌘A or ⇧⌘S on one display, then move to another before dragging. The first mouse press locks the capture to that display and dismisses the other overlays. A selection cannot span displays. Press Esc before selecting to cancel everywhere.
 
 **Scrolling:** Select just the moving content, excluding fixed bars. Wait for the preview, then scroll down slowly. Scroll back up to trim. Choose **Finish & Edit** to annotate the full image. Repetitive rows, animation, blank areas and fast jumps can cause mismatches. If the height stops growing, scroll back slightly. Check the result before sharing. The limit is 32,000 pixels high or 45 megapixels.
 

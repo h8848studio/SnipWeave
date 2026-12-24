@@ -2,7 +2,7 @@
 <h1 align="center">SnipWeave</h1>
 <p align="center"><strong>长截图多截了一段？往回滚就能裁掉。</strong><br>原生 Mac 截图工具 · 原地标注 · 双击复制 · 本地文字识别</p>
 
-<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.1"><strong>下载预览版 v0.9.1 与校验文件</strong></a> · <a href="README.md">English</a> · <a href="docs/Guide.zh-CN.md">使用指南</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.3"><strong>下载预览版 v0.9.3 与校验文件</strong></a> · <a href="README.md">English</a> · <a href="docs/Guide.zh-CN.md">使用指南</a> · <a href="LICENSE">MIT</a></p>
 
 ![手动向下滚动，预览从 420 增至 1380 像素；往回滚动，橙框表示裁剪至 1060 像素](docs/demos/scroll.gif)
 
@@ -17,7 +17,19 @@
 
 ## 快速开始
 
-**仅支持 Apple 芯片（M1 及后续机型，ARM64）和 macOS 14 及以上版本。** 预览版未经 Apple 公证，系统可能阻止打开。也可安装 Xcode 后在仓库根目录构建：
+**v0.9.3：快捷键截图更快。** 按 ⇧⌘A 或 ⇧⌘S 后，多块屏幕并行截图，框选后再加载标注工具栏。连续截图只复用显示器配置，不复用旧画面，也不在后台持续录屏。
+
+**仅支持 Apple 芯片（M1 及后续机型，ARM64）和 macOS 14 及以上版本。** 预览版未经 Apple 公证，系统可能阻止打开。
+
+通过 [Homebrew Tap](https://github.com/h8848studio/homebrew-tap) 安装（如果之前手动安装过，请先退出应用并移走旧版）：
+
+```sh
+brew install --cask h8848studio/tap/snipweave
+```
+
+已通过 Homebrew 安装？运行 `brew update && brew upgrade --cask snipweave`。
+
+也可安装 Xcode 后在仓库根目录构建：
 
 ```sh
 bash build.sh
@@ -36,7 +48,7 @@ open build/release/SnipWeave.app
 | 取色 / 放大镜标注 | P / M |
 | 复制 / 保存 / 取消 | 双击或回车 / ⌘S / Esc |
 
-**多屏截图（0.9.1 新增）**：在横屏按 ⇧⌘A 或 ⇧⌘S，可以先把鼠标移到竖屏再框选，反过来也一样。按下鼠标后锁定当前屏幕，其余屏幕恢复正常。选区不能跨越两块屏幕。框选前按 Esc 可退出所有屏幕。
+**多屏截图**：在横屏按 ⇧⌘A 或 ⇧⌘S，可以先把鼠标移到竖屏再框选，反过来也一样。按下鼠标后锁定当前屏幕，其余屏幕恢复正常。选区不能跨越两块屏幕。框选前按 Esc 可退出所有屏幕。
 
 **长截图：** 尽量避开固定栏，只选择滚动内容。等缩略图出现后慢慢下滚，上滚可裁掉多截的部分。点击「结束并编辑」后即可标注整张长图。重复行、空白区域、动画和快速滚动可能造成错拼。高度不再增加时，稍微往回滚再试，分享前请检查成图。上限为 32000 像素高或 4500 万像素。
 

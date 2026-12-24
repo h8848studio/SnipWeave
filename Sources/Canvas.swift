@@ -21,7 +21,14 @@ class Canvas: NSView {
   var mode = "", handle = -1
   var decoration = Backdrop.stored
   let stitched: Bool
-  let bar = GlassBar(), palette = GlassBar()
+  lazy var bar = GlassBar()
+  lazy var palette = GlassBar()
+  private var toolsReady = false
+  private func prepareTools() {
+    guard !toolsReady else { return }
+    toolsReady = true
+    makeBar()
+  }
   var input: NSTextField?
   var factor: CGFloat { CGFloat(image.width) / bounds.width }
   override var isFlipped: Bool { true }
@@ -32,7 +39,7 @@ class Canvas: NSView {
     self.long = long
     photo = NSImage(cgImage: image, size: frame.size)
     super.init(frame: frame)
-    makeBar()
+    if stitched { prepareTools() }
     if !stitched {
       addTrackingArea(NSTrackingArea(rect: .zero,
         options: [.activeAlways, .mouseEnteredAndExited, .mouseMoved, .inVisibleRect],
@@ -49,6 +56,7 @@ class Canvas: NSView {
     ]
   }
   func toolbar() {
+    prepareTools()
     bar.isHidden = false
     if !stitched {
       let sz = bar.fittingSize
@@ -139,7 +147,7 @@ class Canvas: NSView {
   override func keyDown(with e: NSEvent) {
     switch e.keyCode {
     case 53:
-      if !palette.isHidden {
+      if toolsReady && !palette.isHidden {
         palette.isHidden = true
         toolbar()
       } else if selected != nil {
@@ -184,7 +192,7 @@ class Canvas: NSView {
     if let surface = window as? Surface, !stitched { app.choose(surface) }
     commit()
     let p = point(e)
-    palette.isHidden = true
+    if toolsReady { palette.isHidden = true }
     didTransform = false
     original = nil
     start = p
@@ -259,7 +267,7 @@ class Canvas: NSView {
       future = []
       tool = ""
     }
-    if !stitched { bar.isHidden = true }
+    if toolsReady && !stitched { bar.isHidden = true }
     needsDisplay = true
   }
   override func mouseDragged(with e: NSEvent) {

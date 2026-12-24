@@ -12,12 +12,14 @@ English · [简体中文](README.zh-CN.md) · [Changes](CHANGELOG.md) · [Contri
 
 ## Try it
 
-**0.9.0 preview · Apple silicon + Intel (Universal) · macOS 14+**. Build from source on a Mac with Xcode and the Swift toolchain. From the repository root:
+**0.9.0 preview · Apple silicon only (M1 or later, ARM64) · macOS 14+**. Build from source on a Mac with Xcode and the Swift toolchain. From the repository root:
 
 ```sh
 bash build.sh
 open build/release/SnipWeave.app
 ```
+
+[Download the ARM64 DMG and SHA-256 checksum](https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.0) · This preview is not notarized by Apple.
 
 Quit older copies first. Look for the framed **S** in the menu bar. Grant SnipWeave screen recording permission in **System Settings → Privacy & Security** and reopen it if prompted. Manual scrolling does not require Accessibility access.
 
@@ -58,7 +60,7 @@ bash Scripts/test.sh          # also exercises UI and Vision in a graphical sess
 bash Scripts/package.sh       # builds a DMG and SHA-256 file in dist/
 ```
 
-Release builds include both arm64 and x86_64; tests run on the host architecture. Intel hardware and physical multi-monitor testing are still pending.
+Tests and releases target arm64 only. Intel Macs are not supported. Physical multi-monitor testing is still pending.
 
 The default build uses an ad hoc signature, not Developer ID or Apple notarization. A rebuild may require renewed screen recording permission. Set `SNIPWEAVE_SIGN_IDENTITY` to an existing local code signing identity to use it instead. The packaging script does not notarize, upload or publish anything. Do not replace an existing installation without backing it up.
 

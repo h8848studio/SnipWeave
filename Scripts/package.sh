@@ -11,7 +11,7 @@ trap 'rm -rf "$stage"' EXIT
 ditto --norsrc "$app" "$stage/SnipWeave.app"
 codesign --verify --strict --all-architectures "$stage/SnipWeave.app"
 ln -s /Applications "$stage/Applications"
-file="SnipWeave-$version-universal.dmg"
+file="SnipWeave-$version-arm64.dmg"
 hdiutil create -ov -format UDZO -fs HFS+ -volname "SnipWeave $version" -srcfolder "$stage" "dist/$file"
 hdiutil verify "dist/$file"
 cd dist

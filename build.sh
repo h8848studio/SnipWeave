@@ -16,16 +16,13 @@ swift -module-cache-path "$cache" Scripts/Icon.swift "$work/SnipWeave.iconset"
 iconutil -c icns "$work/SnipWeave.iconset" -o "$bundle/Contents/Resources/SnipWeaveBlue.icns"
 cp Resources/Info.plist "$bundle/Contents/"
 plutil -lint "$bundle/Contents/Info.plist"
-archs=(arm64 x86_64)
-if [[ "$app" == build/tests/* ]]; then archs=("$(uname -m)"); fi
-bins=()
-for arch in "${archs[@]}"; do
-  swiftc -swift-version 5 -target "$arch-apple-macos14.0" -module-cache-path "$cache" \
-    "${flags[@]}" Sources/*.swift -o "$work/SnipWeave-$arch"
-  bins+=("$work/SnipWeave-$arch")
-done
-lipo -create "${bins[@]}" -output "$bundle/Contents/MacOS/SnipWeave"
-lipo "$bundle/Contents/MacOS/SnipWeave" -verify_arch "${archs[@]}"
+binary="$bundle/Contents/MacOS/SnipWeave"
+swiftc -swift-version 5 -target arm64-apple-macos14.0 -module-cache-path "$cache" \
+  "${flags[@]}" Sources/*.swift -o "$binary"
+if [[ "$(lipo -archs "$binary")" != arm64 ]]; then
+  echo "Expected an arm64-only SnipWeave executable" >&2
+  exit 1
+fi
 if [[ -n "${SNIPWEAVE_REPOSITORY:-}" && "$app" == build/release/* ]]; then
   [[ "$SNIPWEAVE_REPOSITORY" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$ ]] || exit 2
   plutil -insert SnipWeaveRepository -string "$SNIPWEAVE_REPOSITORY" "$bundle/Contents/Info.plist"

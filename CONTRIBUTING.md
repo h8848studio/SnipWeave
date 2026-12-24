@@ -1,6 +1,6 @@
 # Contributing
 
-Use a Mac with macOS 14 or later and the Xcode toolchain. No third-party package manager is required.
+Use an Apple silicon Mac with macOS 14 or later and the Xcode toolchain. No third-party package manager is required.
 
 1. Build with `bash build.sh`. Quit other copies before opening the app.
 2. Run `bash Scripts/test.sh` in a logged-in graphical session. The tests use generated images and an isolated pasteboard. They do not take screenshots of your desktop.
@@ -23,7 +23,7 @@ Keep changes focused. Bug reports should include macOS and SnipWeave versions, r
 
 ## Preview builds
 
-The release script builds both arm64 and x86_64. Test builds use the host architecture. Confirm both slices with `lipo -archs build/release/SnipWeave.app/Contents/MacOS/SnipWeave`. Verify actual capture on separate hardware before claiming compatibility.
+Tests and releases target arm64 only. Confirm the sole architecture is arm64 with `lipo -archs build/release/SnipWeave.app/Contents/MacOS/SnipWeave`. Verify actual capture on separate hardware before claiming compatibility.
 
 The default build has no update endpoint. Only once the release repository is confirmed, pass `SNIPWEAVE_REPOSITORY=OWNER/REPO` to the build or package script. Do not include a URL, token or credentials. The app performs a user-initiated, unauthenticated [latest stable release query](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) and accepts numeric tags such as v1.2.3. It never installs updates.
 

@@ -12,12 +12,14 @@
 
 ## 快速开始
 
-**0.9.0 预览版 · Apple 芯片与 Intel 双架构 · macOS 14 及以上**。准备好 Xcode 和 Swift 工具链后，在仓库根目录执行：
+**0.9.0 预览版 · 仅支持 Apple 芯片（M1 及后续机型，ARM64） · macOS 14 及以上**。准备好 Xcode 和 Swift 工具链后，在仓库根目录执行：
 
 ```sh
 bash build.sh
 open build/release/SnipWeave.app
 ```
+
+[下载 ARM64 安装包及 SHA-256 校验文件](https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.0) · 本预览版未经 Apple 公证。
 
 先退出其他版本，避免快捷键冲突。点击菜单栏带取景框的 **S**，按提示在「系统设置 → 隐私与安全性」允许 SnipWeave 录制屏幕，必要时重新打开应用。手动滚动不需要辅助功能权限。
 
@@ -58,7 +60,7 @@ bash Scripts/test.sh          # 完整测试，需要图形登录会话
 bash Scripts/package.sh       # 生成 DMG 和 SHA-256 校验文件到 dist/
 ```
 
-发布包同时包含 arm64 和 x86_64，测试在本机架构上执行。Intel 实机与真实多屏测试尚待完成。
+测试和发布均仅构建 ARM64 版本，不支持 Intel Mac。真实多屏测试尚待完成。
 
 默认使用临时签名，不是 Developer ID 签名，未经过 Apple 公证。重新构建后可能需要再次授权。可以通过环境变量 `SNIPWEAVE_SIGN_IDENTITY` 指定已有的本机签名身份。打包脚本不会公证、上传或发布文件。替换已有安装前请先备份。
 

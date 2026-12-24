@@ -1,12 +1,12 @@
 # Changelog
 
-## 0.9.0 — Unreleased
+## 0.9.0 — Public preview
 
 - Introduce SnipWeave by H8848 Studio with bundle ID `studio.h8848.snipweave`. Previous settings, permissions and login items do not migrate automatically.
 - Add folder, name template, PNG, JPEG quality and lossless WebP settings for captures and pins.
 - Encode saved files on a serial background queue; reduce temporary WebP memory and skip unlikely scroll matches early.
 - Add a permission-aware quick guide, shortcut conflict warnings, About and optional manual release checks. No repository is configured by default.
-- Build a Universal macOS 14+ app and DMG. Intel device testing and Apple notarization remain pending.
+- Ship an Apple silicon–only DMG (arm64, macOS 14+). This preview is not notarized.
 
 ## 0.8.0 — Local preview
 

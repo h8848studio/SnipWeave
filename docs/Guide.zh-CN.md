@@ -1,4 +1,4 @@
-# SnipWeave 0.9.0 — Apple silicon + Intel / macOS 14+
+# SnipWeave 0.9.0 — 仅支持 Apple 芯片（ARM64） / macOS 14+
 
 本地 Swift + AppKit + ScreenCaptureKit 菜单栏应用。图片在本机处理，历史默认关闭。复制会替换系统剪贴板内容，只有点保存时才写出图片文件。
 

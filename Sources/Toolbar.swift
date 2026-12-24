@@ -2,6 +2,11 @@ import AppKit
 
 final class GlassBar: NSVisualEffectView {
   let row = NSStackView()
+  // A toolbar lives for one capture. Resolve the current language once per bar.
+  private let english = UILanguage.english
+  private func label(_ key: String) -> String {
+    english ? UILanguage.translations[key] ?? key : key
+  }
   var arrangedSubviews: [NSView] { row.arrangedSubviews }
   override var fittingSize: NSSize { row.fittingSize }
   init() {
@@ -35,14 +40,15 @@ final class GlassBar: NSVisualEffectView {
   @discardableResult func button(
     _ title: String, _ symbol: String, _ owner: Canvas, _ selector: Selector
   ) -> NSButton {
-    let b = NSButton(title: L(title), target: owner, action: selector)
+    let name = label(title)
+    let b = NSButton(title: name, target: owner, action: selector)
     b.identifier = NSUserInterfaceItemIdentifier(title)
     let hint = [
       "选择": "V", "复制": "↩ / ⌘C", "保存": "⌘S", "撤销": "⌘Z", "重做": "⇧⌘Z", "长截图": "L", "取消": "Esc",
-      "删除": "Delete", "文字识别": "O", "二维码": "Q", "取色": L("P · 点选原图复制 HEX"), "放大镜": L("M · 拖动画出 2× 放大区"),
+      "删除": "Delete", "文字识别": "O", "二维码": "Q", "取色": label("P · 点选原图复制 HEX"), "放大镜": label("M · 拖动画出 2× 放大区"),
     ]
-    b.toolTip = L(title) + (hint[title].map { "  " + $0 } ?? "")
-    b.setAccessibilityLabel(L(title))
+    b.toolTip = name + (hint[title].map { "  " + $0 } ?? "")
+    b.setAccessibilityLabel(name)
     b.isBordered = false
     b.bezelStyle = .regularSquare
     b.wantsLayer = true
@@ -50,7 +56,7 @@ final class GlassBar: NSVisualEffectView {
     b.widthAnchor.constraint(equalToConstant: 32).isActive = true
     b.heightAnchor.constraint(equalToConstant: 31).isActive = true
     b.font = .systemFont(ofSize: 10)
-    if let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: L(title)) {
+    if let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: name) {
       b.image = icon.withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
       b.imagePosition = .imageOnly
     }
@@ -103,6 +109,11 @@ extension Canvas {
       let symbol = Self.toolGroups[idx].first { $0.0 == title }!.1
       bar.button(title, symbol, self, #selector(action(_:)))
     }
+    bar.isHidden = true
+    addSubview(bar)
+    loadStyle()
+  }
+  private func makePalette() {
     for (i, name) in ["红色", "橙色", "黄色", "绿色", "蓝色", "紫色", "白色", "黑色"].enumerated() {
       let b = palette.button(name, "circle.fill", self, #selector(style(_:)))
       b.tag = i
@@ -124,10 +135,7 @@ extension Canvas {
       }
       b.image?.isTemplate = true
     }
-    addSubview(bar)
-    bar.isHidden = true
     palette.isHidden = true
-    loadStyle()
   }
   func loadStyle() {
     let pref = UserDefaults.standard
@@ -157,6 +165,7 @@ extension Canvas {
   }
   func togglePalette() {
     guard let host = bar.superview else { return }
+    if palette.arrangedSubviews.isEmpty { makePalette() }
     if palette.superview !== host {
       palette.removeFromSuperview()
       host.addSubview(palette)
@@ -194,6 +203,7 @@ extension Canvas {
       default: break
       }
     }
+    guard !palette.isHidden else { return }
     for case let b as NSButton in palette.arrangedSubviews {
       let active = b.tag < 10 ? Self.colors[b.tag] == color : Self.widths[b.tag - 10] == thickness
       b.layer?.borderWidth = active ? 2 : 0

@@ -22,12 +22,18 @@ class Canvas: NSView {
   var decoration = Backdrop.stored
   let stitched: Bool
   lazy var bar = GlassBar()
-  lazy var palette = GlassBar()
+  lazy var palette: GlassBar = {
+    let view = GlassBar()
+    view.isHidden = true
+    return view
+  }()
+  private var toolSize: NSSize?
   private var toolsReady = false
   private func prepareTools() {
     guard !toolsReady else { return }
     toolsReady = true
     makeBar()
+    if !stitched { toolSize = bar.fittingSize }
   }
   var input: NSTextField?
   var factor: CGFloat { CGFloat(image.width) / bounds.width }
@@ -59,7 +65,7 @@ class Canvas: NSView {
     prepareTools()
     bar.isHidden = false
     if !stitched {
-      let sz = bar.fittingSize
+      let sz = toolSize ?? bar.fittingSize
       let y =
         region.maxY + 8 + sz.height < bounds.height
         ? region.maxY + 8
@@ -260,6 +266,14 @@ class Canvas: NSView {
       mode = "move"
     } else {
       mode = "new"
+      // Prepare only the chosen display, after mouseDown returns. A quick click
+      // still goes through the synchronous toolbar() path on mouseUp.
+      if !long && !toolsReady {
+        DispatchQueue.main.async { [weak self] in
+          guard let self, self.window?.isVisible == true else { return }
+          self.prepareTools()
+        }
+      }
       cursorPoint = p
       region = .zero
       marks = []

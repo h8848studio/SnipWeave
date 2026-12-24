@@ -1,48 +1,385 @@
 import AppKit
 import Vision
+import CoreML
+
+private extension Character {
+  var isHan: Bool { unicodeScalars.first?.properties.isIdeographic == true }
+}
 
 enum Recognition {
+  // Avoid cold accelerator compilation where Vision offers a CPU backend.
+  private static func preferCPU(_ request: VNRequest) {
+    guard let stages = try? request.supportedComputeStageDevices else { return }
+    for (stage, devices) in stages {
+      for device in devices {
+        if case .cpu = device { request.setComputeDevice(device, for: stage); break }
+      }
+    }
+  }
+
+  // Run once, off the UI thread, without accessing a screen or the clipboard.
+  // A blank bitmap can skip the recognizer entirely, so draw real glyphs.
+  static func warmUp() async {
+    guard let c = CGContext(data: nil, width: 360, height: 88, bitsPerComponent: 8,
+      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
+    c.setFillColor(gray: 1, alpha: 1)
+    c.fill(CGRect(x: 0, y: 0, width: 360, height: 88))
+    let sample = NSAttributedString(string: "SnipWeave 文字", attributes: [
+      .font: CTFontCreateWithName("Helvetica" as CFString, 36, nil),
+      .foregroundColor: CGColor(gray: 0, alpha: 1)
+    ])
+    c.textPosition = CGPoint(x: 18, y: 26)
+    CTLineDraw(CTLineCreateWithAttributedString(sample), c)
+    guard let bitmap = c.makeImage() else { return }
+    _ = try? scan(bitmap, retry: false)
+    _ = try? await rescan(bitmap)
+  }
+
+  struct Line {
+    let text: String
+    let box: CGRect
+    var y: CGFloat { box.midY }
+  }
+
+  // Retry only a failed or empty tile. Keep coordinates in the original pixel
+  // space so the overlap filter still assigns each line to exactly one tile.
+  static func recognizeTile(_ tile: CGImage) throws -> [Line] {
+    do {
+      let lines = try scan(tile, retry: false)
+      if !lines.isEmpty { return lines }
+    } catch {
+      try Task.checkCancellation()
+      // Retry with system language detection instead of a fixed language list.
+    }
+    try Task.checkCancellation()
+    return try scan(tile, retry: true)
+  }
+
+  static func scan(_ tile: CGImage, retry: Bool) throws -> [Line] {
+    var source = tile
+    var padding: CGFloat = 0
+    var scale: CGFloat = 1
+    if retry && tile.width <= 2000 && tile.height <= 1000 {
+      let zoom = tile.height < 64 && tile.width <= 1000 ? 3 : 2
+      let w = tile.width * zoom, h = tile.height * zoom
+      if let c = CGContext(data: nil, width: w + 48, height: h + 48,
+          bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) {
+        c.setFillColor(gray: 1, alpha: 1)
+        c.fill(CGRect(x: 0, y: 0, width: w + 48, height: h + 48))
+        c.interpolationQuality = .high
+        c.draw(tile, in: CGRect(x: 24, y: 24, width: w, height: h))
+        if let enlarged = c.makeImage() {
+          source = enlarged
+          padding = 24
+          scale = CGFloat(zoom)
+        }
+      }
+    }
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    if retry {
+      request.automaticallyDetectsLanguage = true
+    } else {
+      request.recognitionLanguages = ["zh-Hans", "en-US", "zh-Hant"]
+    }
+    request.usesLanguageCorrection = !retry
+    preferCPU(request)
+    try Task.checkCancellation()
+    try VNImageRequestHandler(cgImage: source, orientation: .up, options: [:]).perform([request])
+    return (request.results ?? []).compactMap { observation in
+      guard let value = observation.topCandidates(1).first?.string,
+            !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+      let r = VNImageRectForNormalizedRect(observation.boundingBox, source.width, source.height)
+      return Line(text: value, box: CGRect(x: (r.minX - padding) / scale,
+        y: (CGFloat(source.height) - r.maxY - padding) / scale,
+        width: r.width / scale, height: r.height / scale))
+    }
+  }
+
   // Overlap tiles so a line crossing a seam is recognized in full.
-  static func read(_ image: CGImage, qr: Bool) throws -> String {
+  // Never normalize QR payloads. Restrict guesses to prose and standalone versions.
+  static func corrected(_ input: String) -> String {
+    var s = input
+    func replace(_ pattern: String, _ replacement: String) {
+      s = s.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
+    }
+    replace(#"(^|[\s（(：:，、])[vV]O(?=\.\d+\.\d+(?:$|[\s。，、）),]))"#, "$1v0")
+    replace(#"(?i)(^|[\s（(，、])macos(?=\s+[\p{Han}\d]|[，。）])"#, "$1macOS")
+    replace(#"((?:按下?|快捷键[：:]?)\s*)(?:[389$g]|%6?)(?=\s*\+\s*(?:(?:Shift|Option|Control)\s*\+\s*)?[A-Z](?:\s|[\p{Han}，。]|$))"#, "$1⌘")
+    replace(#"(^|\s)(联系|电子)邮\p{Han}?(?=[：:]\s*[\w.+-]+@[\w.-]+\.\w+)"#, "$1$2邮箱")
+    return s
+  }
+
+  // Only accept a single missing Chinese particle, never substitute digits,
+  // identifiers or punctuation from a second pass.
+  static func merged(_ first: String, _ second: String) -> String {
+    guard second.count == first.count + 1, first.count >= 5,
+          first.rangeOfCharacter(from: CharacterSet(charactersIn: "/@=\\\u{0060}")) == nil
+    else { return first }
+    let prefix = first.commonPrefix(with: second)
+    guard !prefix.isEmpty, prefix.count < first.count else { return first }
+    let tail = second.dropFirst(prefix.count)
+    guard let c = tail.first, "的了是在和与".contains(c),
+          tail.dropFirst() == first.dropFirst(prefix.count),
+          prefix.unicodeScalars.last?.properties.isIdeographic == true else { return first }
+    return second
+  }
+
+  // Two independent readings must agree before replacing Han characters.
+  // Preserve original whitespace, non-Han content and code-like tokens.
+  static func vote(_ first: String, _ alternate: String, _ crop: String) -> String {
+    let compact = { (s: String) in s.filter { !$0.isWhitespace } }
+    let a = compact(first), b = compact(alternate)
+    guard a != b, b == compact(crop), a.count >= 4,
+          !first.contains(where: { "/@=\\\u{0060}".contains($0) }) else { return first }
+    if b.count > a.count {
+      guard b.count - a.count <= 2 else { return first }
+      var rest = b[...], out = ""
+      for c in first {
+        if !c.isWhitespace {
+          if rest.first != c {
+            guard let extra = rest.first, "的了是在和与".contains(extra),
+                  out.last?.isHan == true else { return first }
+            out.append(rest.removeFirst())
+          }
+          guard rest.first == c else { return first }
+          rest.removeFirst()
+        }
+        out.append(c)
+      }
+      return rest.isEmpty ? out : first
+    }
+    guard a.count == b.count else { return first }
+    var rest = b[...], changes = 0, out = ""
+    for c in first {
+      if c.isWhitespace { out.append(c); continue }
+      let candidate = rest.removeFirst()
+      if c != candidate {
+        guard c.isHan && candidate.isHan, changes == 0 else { return first }
+        changes += 1
+      }
+      out.append(candidate)
+    }
+    return out
+  }
+
+  static func refine(_ line: Line, other: Line, tile: CGImage, budget: inout Int) -> String {
+    let first = line.text, second = other.text
+    guard first != second else { return first }
+    let restored = merged(first, second)
+    if restored != first { return restored }
+    let han = first.filter { $0.isHan }
+    let otherHan = second.filter { $0.isHan }
+    guard budget > 0, han.count >= 3, han != otherHan,
+          abs(han.count - otherHan.count) <= 2, !first.contains("://"),
+          let strip = tile.cropping(to: line.box.insetBy(dx: -10, dy: -7)) else { return first }
+    budget -= 1
+    guard let local = try? scan(strip, retry: false), local.count == 1 else { return first }
+    let prefix = first.prefix { $0 == "•" || $0.isWhitespace }
+    if prefix.contains("•") {
+      func body(_ s: String) -> String { String(s.drop { $0 == "•" || $0.isWhitespace }) }
+      return String(prefix) + vote(body(first), body(second), body(local[0].text))
+    }
+    return vote(first, second, local[0].text)
+  }
+
+  static func alternate(_ tile: CGImage, lines: [Line]) throws -> [Line] {
+    guard !lines.isEmpty, tile.width <= 2000, tile.height <= 1960,
+          tile.width * tile.height <= 2_500_000,
+          lines.contains(where: { $0.text.range(of: #"\p{Han}"#, options: .regularExpression) != nil })
+    else { return [] }
+    let small = tile.height < 120 || lines.allSatisfy { $0.box.height < 20 }
+    let factor: CGFloat = small && tile.width * tile.height < 900_000 ? 2 : 1.25
+    let input = CIImage(cgImage: tile).applyingFilter("CILanczosScaleTransform",
+      parameters: ["inputScale": factor])
+    guard let scaled = context.createCGImage(input, from: input.extent) else { return [] }
+    return try scan(scaled, retry: false).map { Line(text: $0.text,
+      box: $0.box.applying(CGAffineTransform(scaleX: 1 / factor, y: 1 / factor))) }
+  }
+  private static let context = CIContext(options: [.cacheIntermediates: false])
+
+  // Detect glyph regions independently of transcription. A partially recognized
+  // page is not necessarily complete, even when every returned line is confident.
+  static func gaps(_ tile: CGImage, lines: [Line]) throws -> [CGRect] {
+    let detector = VNDetectTextRectanglesRequest()
+    preferCPU(detector)
+    try VNImageRequestHandler(cgImage: tile).perform([detector])
+    var rows: [CGRect] = []
+    for item in detector.results ?? [] {
+      let r = VNImageRectForNormalizedRect(item.boundingBox, tile.width, tile.height)
+      let box = CGRect(x: r.minX, y: CGFloat(tile.height) - r.maxY, width: r.width, height: r.height)
+      guard box.height >= 7, box.width > box.height else { continue }
+      if let i = rows.firstIndex(where: { abs($0.midY - box.midY) < min($0.height, box.height) * 0.45 }) {
+        rows[i] = rows[i].union(box)
+      } else { rows.append(box) }
+    }
+    return rows.filter { row in
+      let peers = lines.filter { abs($0.y - row.midY) < max($0.box.height, row.height) * 0.6 }
+      if peers.isEmpty { return true }
+      // A label may be missing even though Vision returned its value.
+      let covered = peers.reduce(CGRect.null) { $0.union($1.box) }
+      return covered.minX - row.minX > row.height * 2 || row.maxX - covered.maxX > row.height * 2
+    }.sorted { $0.minY < $1.minY }
+  }
+
+  static func rescan(_ strip: CGImage) async throws -> [Line] {
+    if #available(macOS 15, *) {
+      var request = RecognizeTextRequest()
+      request.recognitionLevel = .accurate
+      request.usesLanguageCorrection = true
+      request.automaticallyDetectsLanguage = true
+      let supported = request.supportedRecognitionLanguages
+      let preferred = ["zh-Hans", "en-US"] + Locale.preferredLanguages
+      var languages: [Locale.Language] = []
+      for id in preferred {
+        let lang = Locale.Language(identifier: id)
+        if let match = supported.first(where: { $0.maximalIdentifier == lang.maximalIdentifier }),
+           !languages.contains(match) { languages.append(match) }
+      }
+      if !languages.isEmpty { request.recognitionLanguages = languages }
+      for (stage, devices) in request.supportedComputeStageDevices {
+        for device in devices {
+          if case .cpu = device { request.setComputeDevice(device, for: stage); break }
+        }
+      }
+      try Task.checkCancellation()
+      if let observations = try? await request.perform(on: strip), !observations.isEmpty {
+        return observations.compactMap { observation in
+          guard let s = observation.topCandidates(1).first?.string, !s.isEmpty else { return nil }
+          let box = observation.boundingBox.toImageCoordinates(
+            CGSize(width: strip.width, height: strip.height), origin: .upperLeft)
+          return Line(text: s, box: box)
+        }
+      }
+    }
+    try Task.checkCancellation()
+    return try scan(strip, retry: false)
+  }
+
+  static func recover(_ tile: CGImage, lines: [Line]) async throws -> [Line] {
+    var result = lines
+    let bounds = CGRect(x: 0, y: 0, width: tile.width, height: tile.height)
+    let missing = (try? gaps(tile, lines: lines)) ?? []
+    guard !missing.isEmpty else { return lines }
+    // Detector boxes often truncate the first or last word. Keep horizontal
+    // context and coalesce adjacent gaps into a single second request.
+    let regions = missing.reduce(into: [CGRect]()) { bands, row in
+      let band = CGRect(x: 0, y: row.minY - 14, width: bounds.width, height: row.height + 28)
+      if let last = bands.last, band.minY - last.maxY < 240 {
+        bands[bands.count - 1] = last.union(band)
+      } else { bands.append(band) }
+    }
+    for region in regions.prefix(8) {
+      try Task.checkCancellation()
+      let area = region.integral.intersection(bounds)
+      guard let strip = tile.cropping(to: area), let fresh = try? await rescan(strip) else { continue }
+      for new in fresh {
+        let box = new.box.offsetBy(dx: area.minX, dy: area.minY)
+        guard missing.contains(where: { abs(box.midY - $0.midY) <= $0.height * 0.65 }),
+              new.text.contains(where: { $0.isLetter || $0.isNumber }) else { continue }
+        let candidate = Line(text: new.text, box: box)
+        let peers = result.indices.filter { abs(result[$0].y - box.midY) < max(result[$0].box.height, box.height) * 0.6 }
+        let overlaps = peers.filter { result[$0].box.intersection(box).width > 0.25 * min(box.width, result[$0].box.width) }
+        if overlaps.isEmpty {
+          let index = peers.first(where: { result[$0].box.minX > box.minX })
+            ?? peers.last.map { $0 + 1 } ?? result.firstIndex(where: { $0.y > box.midY }) ?? result.count
+          result.insert(candidate, at: index)
+        } else if overlaps.count == 1, let i = overlaps.first,
+                  new.text.contains(result[i].text), new.text.count > result[i].text.count {
+          result[i] = candidate
+        }
+      }
+    }
+    return result
+  }
+
+  // Vision occasionally separates a field name from its value on the same row.
+  static func joinFields(_ lines: [Line]) -> [Line] {
+    var output: [Line] = []
+    for item in lines {
+      if let prev = output.last, prev.text.hasSuffix(":") || prev.text.hasSuffix("："),
+         abs(prev.y - item.y) < min(prev.box.height, item.box.height) * 0.45,
+         item.box.minX >= prev.box.maxX - 4,
+         item.box.minX - prev.box.maxX < prev.box.height * 1.5 {
+        output[output.count - 1] = Line(text: prev.text + " " + item.text, box: prev.box.union(item.box))
+      } else { output.append(item) }
+    }
+    return output
+  }
+
+  enum Progress: Sendable {
+    case scanning(Int, Int)
+    case preview(String)
+  }
+
+  static func results(_ image: CGImage, qr: Bool,
+                      progress: (@Sendable (Progress) async -> Void)? = nil
+  ) async throws -> (text: String, raw: String) {
+    var original: [String] = []
     var found: [String] = []
     var seen = Set<String>()
     let step = qr ? 1600 : 1800
     let margin = qr ? 500 : 160
+    let count = (image.height + step - 1) / step
+    var tiles: [(rect: CGRect, owned: Range<CGFloat>, lines: [Line])] = []
+    // Keep only observations between passes, not cropped image buffers.
     for top in stride(from: 0, to: image.height, by: step) {
       try Task.checkCancellation()
-      try autoreleasepool {
-        let start = max(0, top - margin)
-        let end = min(image.height, top + step + margin)
-        guard
-          let part = image.cropping(
-            to: CGRect(x: 0, y: start, width: image.width, height: end - start))
-        else { return }
+      let start = max(0, top - margin)
+      let end = min(image.height, top + step + margin)
+      let rect = CGRect(x: 0, y: start, width: image.width, height: end - start)
+      guard let part = image.cropping(to: rect) else { continue }
+      if qr {
         let handler = VNImageRequestHandler(cgImage: part, orientation: .up, options: [:])
-        if qr {
-          let request = VNDetectBarcodesRequest()
-          request.symbologies = [.qr, .microQR]
-          try handler.perform([request])
-          for r in request.results ?? [] {
-            if let s = r.payloadStringValue, !s.isEmpty, seen.insert(s).inserted { found.append(s) }
-          }
-        } else {
-          let request = VNRecognizeTextRequest()
-          request.recognitionLevel = .accurate
-          request.recognitionLanguages = ["zh-Hans", "en-US", "zh-Hant"]
-          request.usesLanguageCorrection = true
-          try handler.perform([request])
-          for r in request.results ?? [] {
-            let center = CGFloat(start) + (1 - r.boundingBox.midY) * CGFloat(part.height)
-            if center >= CGFloat(top), center < CGFloat(top + step),
-              let line = r.topCandidates(1).first
-            {
-              found.append(line.string)
-            }
-          }
+        let request = VNDetectBarcodesRequest()
+        request.symbologies = [.qr, .microQR]
+        try handler.perform([request])
+        for r in request.results ?? [] {
+          if let s = r.payloadStringValue, !s.isEmpty, seen.insert(s).inserted { found.append(s) }
         }
+      } else {
+        await progress?(.scanning(top / step + 1, count))
+        let primary = try autoreleasepool { try recognizeTile(part) }
+        let owned = CGFloat(top - start)..<CGFloat(top + step - start)
+        original += primary.filter { owned.contains($0.y) }.map { $0.text }
+        tiles.append((rect, owned, primary))
       }
     }
-    return found.joined(separator: qr ? "\n\n" : "\n")
+    if qr {
+      let payload = found.joined(separator: "\n\n")
+      return (payload, payload)
+    }
+    try Task.checkCancellation()
+    if let progress, !original.isEmpty {
+      let draft = tiles.flatMap { tile in
+        joinFields(tile.lines).filter { tile.owned.contains($0.y) }.map { corrected($0.text) }
+      }.joined(separator: "\n")
+      if !draft.isEmpty { await progress(.preview(draft)) }
+    }
+    for tile in tiles {
+      try Task.checkCancellation()
+      guard let part = image.cropping(to: tile.rect) else {
+        found += tile.lines.filter { tile.owned.contains($0.y) }.map { corrected($0.text) }
+        continue
+      }
+      let lines = joinFields(try await recover(part, lines: tile.lines))
+      try Task.checkCancellation()
+      let extra = count == 1 && lines.count <= 4 ? (try? alternate(part, lines: lines)) ?? [] : []
+      var budget = 5
+      for line in lines where tile.owned.contains(line.y) {
+        try Task.checkCancellation()
+        let match = extra.filter {
+          abs($0.y - line.y) < 6 &&
+            $0.box.intersection(line.box).width > line.box.width * 0.75
+        }
+        let value = match.count == 1
+          ? refine(line, other: match[0], tile: part, budget: &budget) : line.text
+        found.append(corrected(value))
+      }
+    }
+    return (found.joined(separator: "\n"), original.joined(separator: "\n"))
   }
 }
 
@@ -71,7 +408,62 @@ final class ResultOverlay: NSView {
   let output = LocalTextView()
   let title = NSTextField(labelWithString: L("正在本机识别…"))
   let copyButton = NSButton()
+  let rawButton = NSButton()
+  private var variants = (text: "", raw: "")
+  @objc func toggleRaw() {
+    output.string = rawButton.state == .on ? variants.raw : variants.text
+    output.sizeToFit()
+    output.scrollToBeginningOfDocument(nil)
+  }
   var job: Task<Void, Never>?
+  private var fallback: Task<Void, Never>?
+  private var deadline: Task<Void, Never>?
+  private(set) var finished = false
+  private var hasPreview = false
+
+  func updateProgress(_ progress: Recognition.Progress) {
+    guard !finished else { return }
+    switch progress {
+    case let .scanning(index, total):
+      title.stringValue = UILanguage.english ? "Reading text…" : "正在识别文字…"
+      if total > 1 { title.stringValue += "  (\(index)/\(total))" }
+    case let .preview(text):
+      guard !text.isEmpty else { return }
+      hasPreview = true
+      fallback?.cancel()
+      show(text, qr: false)
+      title.stringValue = UILanguage.english
+        ? "Preview · Checking for missing lines…" : "初步结果 · 正在检查漏行…"
+      deadline?.cancel()
+      deadline = Task { [weak self] in
+        do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
+        self?.finish("", qr: false, error: NSURLErrorTimedOut)
+      }
+    }
+  }
+
+  private func stopScanning() {
+    finished = true
+    job?.cancel()
+    fallback?.cancel()
+    deadline?.cancel()
+  }
+
+  private func finish(_ text: String, qr: Bool, raw: String? = nil, error: Int? = nil) {
+    guard !finished else { return }
+    stopScanning()
+    if hasPreview && text.isEmpty {
+      title.stringValue = UILanguage.english
+        ? "Preview · Additional check incomplete" : "已保留初步结果 · 补扫未完成"
+      return
+    }
+    if error == NSURLErrorTimedOut {
+      title.stringValue = UILanguage.english ? "Scan timed out" : "识别超时"
+      output.string = UILanguage.english ? "Try a smaller selection." : "请缩小选区后重试。"
+      return
+    }
+    show(text, qr: qr, errorCode: error, raw: raw)
+  }
   override var acceptsFirstResponder: Bool { true }
   override func keyDown(with e: NSEvent) {
     if e.keyCode == 53 { dismiss() } else if e.keyCode == 36 && copyButton.isEnabled { copyAll() }
@@ -80,7 +472,7 @@ final class ResultOverlay: NSView {
   override func mouseDown(with event: NSEvent) {}
   override func scrollWheel(with event: NSEvent) {}
   @objc func dismiss() {
-    job?.cancel()
+    stopScanning()
     window?.makeFirstResponder(canvas)
     removeFromSuperview()
   }
@@ -135,6 +527,13 @@ final class ResultOverlay: NSView {
     let back = NSButton(title: L("返回编辑"), target: self, action: #selector(dismiss))
     back.frame = NSRect(x: 12, y: 14, width: 100, height: 34)
     panel.addSubview(back)
+    rawButton.setButtonType(.switch)
+    rawButton.title = UILanguage.english ? "Show original" : "显示原始识别"
+    rawButton.frame = NSRect(x: w - 147, y: h - 42, width: 137, height: 24)
+    rawButton.target = self
+    rawButton.action = #selector(toggleRaw)
+    rawButton.isHidden = true
+    panel.addSubview(rawButton)
     copyButton.title = L("复制全部并退出")
     copyButton.target = self
     copyButton.action = #selector(copyAll)
@@ -146,22 +545,64 @@ final class ResultOverlay: NSView {
     window?.makeFirstResponder(self)
     job = Task.detached(priority: .userInitiated) { [weak self] in
       do {
-        let text = try Recognition.read(image, qr: qr)
+        let result = try await Recognition.results(image, qr: qr) { [weak self] event in
+          await self?.updateProgress(event)
+        }
         guard !Task.isCancelled else { return }
-        await self?.show(text, qr: qr)
+        await self?.finish(result.text, qr: qr, raw: result.raw)
       } catch {
         guard !Task.isCancelled else { return }
-        await self?.show("", qr: qr, failed: true)
+        await self?.finish("", qr: qr, error: (error as NSError).code)
       }
     }
+    // Never race a partial crop against the full long-capture result.
+    guard !qr else { return }
+    if image.height <= 1800 && image.width <= 3000 {
+      fallback = Task.detached(priority: .userInitiated) { [weak self] in
+        do {
+          try await Task.sleep(nanoseconds: 2_000_000_000)
+          let lines = try await Recognition.rescan(image)
+          guard !Task.isCancelled, !lines.isEmpty else { return }
+          let raw = lines.map { $0.text }.joined(separator: "\n")
+          let text = Recognition.joinFields(lines).map { Recognition.corrected($0.text) }.joined(separator: "\n")
+          await self?.finishFallback(text, raw: raw)
+        } catch { return }
+      }
+    }
+    let seconds = UInt64(12 + image.height / 1800 * 5)
+    deadline = Task { [weak self] in
+      do { try await Task.sleep(nanoseconds: seconds * 1_000_000_000) } catch { return }
+      self?.finish("", qr: false, error: NSURLErrorTimedOut)
+    }
   }
-  func show(_ text: String, qr: Bool, failed: Bool = false) {
+  private func finishFallback(_ text: String, raw: String) {
+    guard !hasPreview else { return }
+    finish(text, qr: false, raw: raw)
+  }
+
+  func show(_ text: String, qr: Bool, errorCode: Int? = nil, raw: String? = nil) {
+    variants = (text, raw ?? text)
+    rawButton.state = .off
+    rawButton.isHidden = qr || variants.raw == text
+    title.frame.size.width = (title.superview?.bounds.width ?? 560) - (rawButton.isHidden ? 40 : 170)
     let kind = qr ? L("二维码") : L("文字")
     title.stringValue =
-      failed ? L("识别失败，请缩小选区后重试") : (UILanguage.english
+      errorCode != nil ? L("识别失败，请缩小选区后重试") : (UILanguage.english
         ? (text.isEmpty ? "No " + kind.lowercased() + " found. Adjust the selection." : kind + " · On-device only")
         : (text.isEmpty ? "未识别到" + kind + "，请调整选区" : kind + "识别 · 仅在本机处理"))
-    output.string = text
+    // Preserve selection and scroll position when the draft was already complete.
+    if hasPreview && errorCode == nil && !text.isEmpty && output.string == text { return }
+    if let errorCode {
+      output.string = UILanguage.english
+        ? "On-device scan failed (code \(errorCode)). Try selecting just one line."
+        : "本机识别出错（代码 \(errorCode)）。请尝试单独框选一行。"
+    } else if text.isEmpty && !qr {
+      output.string = UILanguage.english
+        ? "Zoom in on the text and include a little space around it."
+        : "请放大原文，框选时在文字四周留一点空白。"
+    } else {
+      output.string = text
+    }
     output.sizeToFit()
     copyButton.isEnabled = !text.isEmpty
     output.scrollToBeginningOfDocument(nil)

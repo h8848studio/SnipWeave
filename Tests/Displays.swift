@@ -37,7 +37,15 @@ func testDisplays(_ image: CGImage) {
       precondition(app.screen === target && app.window === b.surface)
       precondition(app.scale == target.backingScaleFactor && b.surface.firstResponder === v)
       v.mouseDragged(with: event(.leftMouseDragged, 350, 260))
+      RunLoop.main.run(until: Date().addingTimeInterval(0.06))
+      if long {
+        precondition(!v.subviews.contains { $0 is GlassBar })
+      } else {
+        precondition(v.bar.superview === v && v.bar.isHidden)
+      }
+      let started = ProcessInfo.processInfo.systemUptime
       v.mouseUp(with: event(.leftMouseUp, 350, 260))
+      if !long { print("Prepared up ms:", (ProcessInfo.processInfo.systemUptime - started) * 1000) }
       precondition(v.region == CGRect(x:45,y:60,width:305,height:200))
       if !long { precondition(v.render()?.width == 610 && !v.bar.isHidden) }
       app.cancel()

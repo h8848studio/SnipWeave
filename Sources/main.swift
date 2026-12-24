@@ -70,6 +70,7 @@ class App: NSObject, NSApplicationDelegate {
           eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
       ], nil, nil)
     refresh()
+    Task.detached(priority: .utility) { await Recognition.warmUp() }
     if !UserDefaults.standard.bool(forKey: "welcomed") {
       UserDefaults.standard.set(true, forKey: "welcomed")
       guide()
@@ -468,8 +469,12 @@ if CommandLine.arguments.contains("--settings-test") {
   exit(0)
 }
 if CommandLine.arguments.contains("--local-test") {
-  try testLocal()
-  exit(0)
+  Task { @MainActor in
+    do { try await testLocal(); exit(0) }
+    catch { print("Local test failed:", error); exit(1) }
+  }
+  RunLoop.main.run()
+  exit(1)
 }
 if CommandLine.arguments.contains("--render-test") {
   testRender()

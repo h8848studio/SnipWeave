@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.4 — Public preview
+
+- Warm up on-device OCR in the background using synthetic text, prefer CPU
+  execution where supported, and show a copyable first pass before line
+  recovery. Keep the preview if recovery times out. Show tile progress on
+  long images and cancel pending updates when leaving the panel.
+
+- Detect missing text regions independently and rescan neighboring gaps
+  together. Use automatic language detection with the newer Vision API on
+  macOS 15+ for recovery, retaining the macOS 14 fallback. Avoid full-page
+  second passes on dense captures. Add a timeout and delayed alternate scan.
+- Join adjacent field labels and values. Choose Show original to review the
+  first OCR pass before corrections or recovered lines.
+
+- Prepare the annotation toolbar on the selected display during an area drag.
+  Build color and stroke controls only when opened.
+- Retry empty or failed OCR tiles locally with automatic language detection.
+  Enlarge small selections and pad their edges on retry. Distinguish empty results
+  from recognition errors in the results panel.
+
 ## 0.9.3 — Public preview
 
 - Reuse display filters until a screen change or capture error. Refresh window targets on each area capture.

@@ -132,7 +132,10 @@ func testRender() {
     let e = NSEvent.mouseEvent(with: type, location: v.convert(pointer, to: nil),
       modifierFlags: [], timestamp: 0, windowNumber: surface.windowNumber, context: nil,
       eventNumber: 1, clickCount: 1, pressure: 1)!
+    let begin = ProcessInfo.processInfo.systemUptime
     if type == .leftMouseDown { v.mouseDown(with: e) } else { v.mouseUp(with: e) }
+    let elapsed = (ProcessInfo.processInfo.systemUptime - begin) * 1000
+    print(type == .leftMouseDown ? "Down ms:" : "Up ms:", elapsed)
   }
   precondition(v.region == v.targets[0] && v.cursorPoint == nil)
   v.nudge(124, fast: false)
@@ -148,6 +151,7 @@ func testRender() {
   let decoded = App.clipboardImage(board)!
   precondition(decoded.width == v.image.width && Rows(decoded).data == Rows(v.image).data)
   print("PASS hover, click, loupe render, Retina nudge, isolated clipboard")
+  precondition(v.palette.arrangedSubviews.isEmpty)
   let buttonCount = v.bar.arrangedSubviews.count
   precondition(buttonCount > 0 && v.bar.superview === v)
   v.toolbar()
@@ -256,7 +260,8 @@ func testRender() {
   print("Render PASS · long image, fixed toolbar and full export")
 }
 
-func testLocal() throws {
+@MainActor func testLocal() async throws {
+  await Recognition.warmUp()
   setbuf(stdout, nil)
   let c = CGContext(
     data: nil, width: 1000, height: 2600, bitsPerComponent: 8, bytesPerRow: 0,
@@ -274,19 +279,69 @@ func testLocal() throws {
   ("Sample 5824" as NSString).draw(at: CGPoint(x: 80, y: 210), withAttributes: attr)
   NSGraphicsContext.restoreGraphicsState()
   let page = c.makeImage()!
-  let text = try Recognition.read(page, qr: false)
+  precondition(Recognition.corrected("按8 + Shift + Z") == "按⌘ + Shift + Z")
+  precondition(Recognition.corrected("更新 vO.12.5，支持 macos 系统") == "更新 v0.12.5，支持 macOS 系统")
+  precondition(Recognition.corrected("电子邮：a@b.com") == "电子邮箱：a@b.com")
+  for unchanged in ["8 + A", "按8+2", "https://a.org/vO.1.2", "VO.2.3@example.net", "SN8O12"] {
+    precondition(Recognition.corrected(unchanged) == unchanged)
+  }
+  precondition(Recognition.merged("这是我手机", "这是我的手机") == "这是我的手机")
+  precondition(Recognition.merged("订单号1234", "订单号12345") == "订单号1234")
+  precondition(Recognition.vote("打开文仵夹", "打开文件夹", "打开文件夹") == "打开文件夹")
+  precondition(Recognition.vote("打开文仵夹", "打开文件夹", "打开文档夹") == "打开文仵夹")
+  precondition(Recognition.vote("编号：A01", "编号：A02", "编号：A02") == "编号：A01")
+  precondition(Recognition.vote("这是我书和你笔", "这是我的书和你的笔", "这是我的书和你的笔") == "这是我的书和你的笔")
+  for (dark, sample) in [(false, "帮助中心：下载文件 5824"), (true, "明天上午 1030 开会")] {
+    let sampleContext = CGContext(data: nil, width: 400, height: 65, bitsPerComponent: 8,
+      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    sampleContext.setFillColor(gray: dark ? 0.1 : 1, alpha: 1)
+    sampleContext.fill(CGRect(x: 0, y: 0, width: 400, height: 65))
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: sampleContext, flipped: false)
+    (sample as NSString).draw(at: CGPoint(x: 15, y: 20), withAttributes: [
+      .font: NSFont.systemFont(ofSize: 18), .foregroundColor: dark ? NSColor.white : NSColor.black])
+    NSGraphicsContext.restoreGraphicsState()
+    let result = try await Recognition.results(sampleContext.makeImage()!, qr: false)
+    print("Mixed OCR:", sample, "=>", result.text)
+    precondition(result.text.contains(dark ? "1030" : "5824"))
+  }
+  let text = try await Recognition.results(page, qr: false).text
   print("OCR:", text)
+  // Simulate a recognizer that returned two valid lines but skipped the middle.
+  let full = try Recognition.scan(page, retry: false)
+  let sparse = full.filter { !$0.text.contains("文字") }
+  let repaired = try await Recognition.recover(page, lines: sparse)
+  let checks = repaired.map { $0.text }
+  print("Recovered rows:", checks)
+  precondition(checks.count == 3 && checks[0].contains("2026")
+    && checks[1].contains("文字") && checks[2].contains("5824"))
   precondition(
     text.contains("2026") && text.contains("5824") && text.components(separatedBy: "文字").count == 2)
+  // Short single-line selection: verify fallback scaling and line mapping.
+  let short = page.cropping(to: CGRect(x: 50, y: 2600 - 210 - 90, width: 530, height: 100))!
+  let retry = try Recognition.scan(short, retry: true)
+  precondition(retry.contains { $0.text.contains("5824") && $0.y >= 0 && $0.y < 100 })
+  let tiny = CGContext(data: nil, width: 134, height: 24, bitsPerComponent: 8,
+    bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+  tiny.interpolationQuality = .high
+  tiny.draw(short, in: CGRect(x: 0, y: 0, width: 134, height: 24))
+  let tinyText = try await Recognition.results(tiny.makeImage()!, qr: false).text
+  print("Small OCR:", tinyText)
+  precondition(tinyText.contains("5824"))
   let code = CIFilter(
     name: "CIQRCodeGenerator", parameters: ["inputMessage": Data("SnipWeave-local-2026".utf8)])!
     .outputImage!.transformed(by: CGAffineTransform(scaleX: 12, y: 12))
   let qr = CIContext().createCGImage(code, from: code.extent)!
   c.setFillColor(gray: 1, alpha: 1)
   c.fill(CGRect(x: 0, y: 0, width: 1000, height: 2600))
-  precondition(tryNoCode(c.makeImage()!))
+  let emptyQR = try await Recognition.results(c.makeImage()!, qr: true)
+  precondition(emptyQR.text.isEmpty)
+  let blank = try await Recognition.results(c.makeImage()!, qr: false).text
+  precondition(blank.isEmpty)
   c.draw(qr, in: CGRect(x: 200, y: 850, width: qr.width, height: qr.height))
-  let decoded = try Recognition.read(c.makeImage()!, qr: true)
+  let decoded = try await Recognition.results(c.makeImage()!, qr: true).text
   precondition(decoded == "SnipWeave-local-2026")
   print("QR PASS")
   c.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
@@ -336,7 +391,32 @@ func testLocal() throws {
   win.contentView = host
   host.addSubview(v)
   let panel = ResultOverlay(host: host, canvas: v, image: page, qr: false)
-  panel.job?.cancel()
+  let deadline = Date().addingTimeInterval(15)
+  while !panel.finished && Date() < deadline {
+    try await Task.sleep(nanoseconds: 20_000_000)
+  }
+  precondition(panel.output.string == text && panel.copyButton.isEnabled)
+  let canceled = ResultOverlay(host: host, canvas: v, image: page, qr: false)
+  canceled.updateProgress(.scanning(1, 2))
+  precondition(canceled.title.stringValue.contains("1/2") && !canceled.copyButton.isEnabled)
+  canceled.updateProgress(.preview("Draft 5824"))
+  precondition(canceled.output.string == "Draft 5824" && canceled.copyButton.isEnabled)
+  canceled.dismiss()
+  canceled.updateProgress(.preview("Late result"))
+  precondition(canceled.finished && canceled.output.string == "Draft 5824")
+  panel.show("v0.1.2", qr: false, raw: "vO.1.2")
+  precondition(!panel.rawButton.isHidden)
+  panel.rawButton.state = .on
+  panel.toggleRaw()
+  precondition(panel.output.string == "vO.1.2")
+  panel.rawButton.state = .off
+  panel.toggleRaw()
+  precondition(panel.output.string == "v0.1.2")
+  panel.show("", qr: false, errorCode: 42)
+  precondition(panel.rawButton.isHidden)
+  precondition(panel.output.string.contains("42") && !panel.copyButton.isEnabled)
+  panel.show("", qr: false)
+  precondition(!panel.output.string.isEmpty && !panel.copyButton.isEnabled)
   panel.show(text, qr: false)
   host.layoutSubtreeIfNeeded()
   precondition(
@@ -350,4 +430,3 @@ func testLocal() throws {
   precondition(panel.superview == nil)
   print("History and OCR panel PASS")
 }
-func tryNoCode(_ im: CGImage) -> Bool { (try? Recognition.read(im, qr: true)) == "" }

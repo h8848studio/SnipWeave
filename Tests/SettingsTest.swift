@@ -12,6 +12,7 @@ import SwiftUI
   }
   precondition(!UILanguage.usesEnglish("zh-Hans", preferred: "en"))
   precondition(UILanguage.usesEnglish("en", preferred: "zh"))
+  precondition(Bundle.main.bundleIdentifier == "studio.h8848.snipweave.Tests")
   precondition(Chord.standard.map { $0.label } == ["⇧⌘A", "⇧⌘S"])
   precondition(!Chord(key: 1, mods: 0).valid)
   precondition(Chord(key: 122, mods: 0).valid)
@@ -59,14 +60,14 @@ import SwiftUI
     window.contentView = ui
     ui.layoutSubtreeIfNeeded()
     precondition(ui.fittingSize.width == 768 && ui.fittingSize.height == 492)
-    if let directory = ProcessInfo.processInfo.environment["SNAPBAR_SETTINGS_PREVIEW"] {
+    if let directory = ProcessInfo.processInfo.environment["SNIPWEAVE_SETTINGS_PREVIEW"] {
       let rep = ui.bitmapImageRepForCachingDisplay(in: ui.bounds)!
       ui.cacheDisplay(in: ui.bounds, to: rep)
       try! rep.representation(using: .png, properties: [:])!.write(
         to: URL(fileURLWithPath: directory + "/prefs-\(i).png"))
     }
   }
-  let icon = Bundle.main.url(forResource: "SnapBarBlue", withExtension: "icns")!
+  let icon = Bundle.main.url(forResource: "SnipWeaveBlue", withExtension: "icns")!
   precondition(NSImage(contentsOf: icon) != nil)
   print("PASS: settings, shortcuts, toolbar, backgrounds, pins, icon")
 }

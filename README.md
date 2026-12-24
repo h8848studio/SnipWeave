@@ -1,12 +1,14 @@
-<p align="center"><img src="Resources/SnapBar.png" width="108" alt="SnapBar"></p>
+<p align="center"><img src="Resources/SnipWeave.png" width="108" alt="SnipWeave"></p>
 
-# SnapBar
+# SnipWeave
 
-**Capture and annotate without leaving the screen.** SnapBar is a native macOS menu bar app for area captures, scrolling screenshots and quick edits. It runs locally, with no account or third-party packages.
+**H8848 Studio** · Small tools. High standards.
+
+**Capture and annotate without leaving the screen.** SnipWeave is a native macOS menu bar app for area captures, scrolling screenshots and quick edits. It runs locally, with no account or third-party packages.
 
 English · [简体中文](README.zh-CN.md) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-![SnapBar editor annotating a sample chart with a rectangle, arrow and numbered marker](docs/images/editor.png)
+![SnipWeave editor annotating a sample chart with a rectangle, arrow and numbered marker](docs/images/editor.png)
 
 ## Try it
 
@@ -14,10 +16,10 @@ English · [简体中文](README.zh-CN.md) · [Changes](CHANGELOG.md) · [Contri
 
 ```sh
 bash build.sh
-open build/release/SnapBar.app
+open build/release/SnipWeave.app
 ```
 
-Quit older copies first. Look for the framed **S** in the menu bar. Grant SnapBar screen recording permission in **System Settings → Privacy & Security** and reopen it if prompted. Manual scrolling does not require Accessibility access.
+Quit older copies first. Look for the framed **S** in the menu bar. Grant SnipWeave screen recording permission in **System Settings → Privacy & Security** and reopen it if prompted. Manual scrolling does not require Accessibility access.
 
 | Action | Default |
 | --- | --- |
@@ -35,7 +37,7 @@ Quit older copies first. Look for the framed **S** in the menu bar. Grant SnapBa
 
 ## Saving files
 
-**Settings → Export** sets the initial folder, filename template and default format for screenshots and pins. For example, `SnapBar-{date}-{time}-{width}x{height}` uses the local date and time and final pixel dimensions. SnapBar adds the extension. Confirm the name and destination in the save dialog. Copying always uses PNG.
+**Settings → Export** sets the initial folder, filename template and default format for screenshots and pins. For example, `SnipWeave-{date}-{time}-{width}x{height}` uses the local date and time and final pixel dimensions. SnipWeave adds the extension. Confirm the name and destination in the save dialog. Copying always uses PNG.
 
 - **PNG** (default) preserves transparency.
 - **JPEG** has adjustable quality and flattens transparent regions onto white.
@@ -44,7 +46,7 @@ Quit older copies first. Look for the framed **S** in the menu bar. Grant SnapBa
 ## Privacy and limitations
 
 - No background update polling. The default build has no repository configured and does not check online. In a configured build, **Check for Updates…** requests the latest stable release from GitHub only when you click it. No image data is included. Downloads and installation are manual.
-- Screen capture, OCR, QR decoding and stitching run on the Mac. SnapBar does not send screenshots to a server or automatically open decoded links.
+- Screen capture, OCR, QR decoding and stitching run on the Mac. SnipWeave does not send screenshots to a server or automatically open decoded links.
 - Clipboard editing reads an image only on request. Copying replaces the current clipboard. Optional history starts off and lives in memory until disabled or the app quits.
 - Window selection captures the **visible rectangle**, not covered content. Pixelation is not secure redaction. Remove sensitive material before sharing.
 
@@ -58,6 +60,10 @@ bash Scripts/package.sh       # builds a DMG and SHA-256 file in dist/
 
 Release builds include both arm64 and x86_64; tests run on the host architecture. Intel hardware and physical multi-monitor testing are still pending.
 
-The default build uses an ad hoc signature, not Developer ID or Apple notarization. A rebuild may require renewed screen recording permission. Set `SNAPBAR_SIGN_IDENTITY` to an existing local code signing identity to use it instead. The packaging script does not notarize, upload or publish anything. Do not replace an existing installation without backing it up.
+The default build uses an ad hoc signature, not Developer ID or Apple notarization. A rebuild may require renewed screen recording permission. Set `SNIPWEAVE_SIGN_IDENTITY` to an existing local code signing identity to use it instead. The packaging script does not notarize, upload or publish anything. Do not replace an existing installation without backing it up.
 
 [MIT license](LICENSE)
+
+---
+
+<p align="center"><img src="docs/brand/H8848-Studio.png" width="228" alt="H8848 Studio"></p>

@@ -4,10 +4,10 @@ import ImageIO
 func testExport() {
   precondition(FileNaming.name("../a:b-{width}x{height}", width: 123, height: 456) == "-a-b-123x456")
   precondition(FileNaming.name(String(repeating: "图", count: 100), width: 1, height: 1).utf8.count <= 200)
-  precondition(FileNaming.name(" ... ", width: 1, height: 1).hasPrefix("SnapBar-"))
+  precondition(FileNaming.name(" ... ", width: 1, height: 1).hasPrefix("SnipWeave-"))
   precondition(ReleaseInfo.version("v0.9.0")!.lexicographicallyPrecedes(ReleaseInfo.version("0.10.0")!))
   precondition(ReleaseInfo.version("v1.0.0-beta") == nil && ReleaseInfo.version("v1.2.3.4") == nil)
-  precondition(ReleaseInfo.valid("Example-Org/SnapBar") && !ReleaseInfo.valid("../test"))
+  precondition(ReleaseInfo.valid("Example-Org/SnipWeave") && !ReleaseInfo.valid("../test"))
   precondition(!ReleaseInfo.valid("org/repo?extra") && !ReleaseInfo.valid("org/repo/sub"))
   let w = 513, h = 519
   let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue

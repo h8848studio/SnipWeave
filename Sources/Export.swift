@@ -37,7 +37,7 @@ enum OutputFormat: String, CaseIterable {
 }
 
 enum FileNaming {
-  static let standard = "SnapBar-{date}-{time}"
+  static let standard = "SnipWeave-{date}-{time}"
   static func name(_ pattern: String, width: Int, height: Int, date: Date = Date()) -> String {
     let f = DateFormatter()
     f.locale = Locale(identifier: "en_US_POSIX")
@@ -56,7 +56,7 @@ enum FileNaming {
       if name.utf8.count + String(ch).utf8.count > 200 { break }
       name.append(ch)
     }
-    return name.isEmpty ? "SnapBar-" + day + "-" + f.string(from: date) : name
+    return name.isEmpty ? "SnipWeave-" + day + "-" + f.string(from: date) : name
   }
 }
 
@@ -165,4 +165,4 @@ func exportImage(_ image: CGImage, save: Bool = false) {
     }
   }
 }
-private let exportQueue = DispatchQueue(label: "SnapBar.Export", qos: .userInitiated)
+private let exportQueue = DispatchQueue(label: "SnipWeave.Export", qos: .userInitiated)

@@ -1,7 +1,7 @@
 import AppKit
 
 // The HUD never accepts focus or mouse events. The capture filter excludes
-// SnapBar, including when a full-width selection leaves no outside space.
+// SnipWeave, including when a full-width selection leaves no outside space.
 final class StripPreview: NSView {
   private var thumbnail: NSImage?
   private var fraction: CGFloat = 1

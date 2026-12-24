@@ -1,6 +1,6 @@
 import AppKit
 
-func snapBarMenuIcon() -> NSImage {
+func snipWeaveMenuIcon() -> NSImage {
   let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
     guard let c = NSGraphicsContext.current?.cgContext else { return false }
     c.saveGState()
@@ -31,6 +31,6 @@ func snapBarMenuIcon() -> NSImage {
     return true
   }
   image.isTemplate = true
-  image.accessibilityDescription = "SnapBar"
+  image.accessibilityDescription = "SnipWeave"
   return image
 }

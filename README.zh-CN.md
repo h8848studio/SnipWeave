@@ -1,12 +1,14 @@
-<p align="center"><img src="Resources/SnapBar.png" width="108" alt="SnapBar"></p>
+<p align="center"><img src="Resources/SnipWeave.png" width="108" alt="SnipWeave"></p>
 
-# SnapBar
+# SnipWeave
 
-**框选后直接标注，双击复制。** SnapBar 是一款原生 macOS 菜单栏截图工具，支持普通截图、手动滚动长截图和剪贴板图片编辑。无需账号，不依赖第三方软件包。
+**H8848 Studio** · Small tools. High standards.
+
+**框选后直接标注，双击复制。** SnipWeave 是一款原生 macOS 菜单栏截图工具，支持普通截图、手动滚动长截图和剪贴板图片编辑。无需账号，不依赖第三方软件包。
 
 [English](README.md) · 简体中文 · [使用指南](docs/Guide.zh-CN.md) · [版本记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md)
 
-![用 SnapBar 在示例图表上标注矩形、箭头和序号](docs/images/editor.png)
+![用 SnipWeave 在示例图表上标注矩形、箭头和序号](docs/images/editor.png)
 
 ## 快速开始
 
@@ -14,10 +16,10 @@
 
 ```sh
 bash build.sh
-open build/release/SnapBar.app
+open build/release/SnipWeave.app
 ```
 
-先退出其他版本，避免快捷键冲突。点击菜单栏带取景框的 **S**，按提示在「系统设置 → 隐私与安全性」允许 SnapBar 录制屏幕，必要时重新打开应用。手动滚动不需要辅助功能权限。
+先退出其他版本，避免快捷键冲突。点击菜单栏带取景框的 **S**，按提示在「系统设置 → 隐私与安全性」允许 SnipWeave 录制屏幕，必要时重新打开应用。手动滚动不需要辅助功能权限。
 
 | 操作 | 默认快捷键 |
 | --- | --- |
@@ -35,7 +37,7 @@ open build/release/SnapBar.app
 
 ## 保存文件
 
-「偏好设置 → 导出」可设置截图与贴图的默认保存目录、文件名模板和格式。例如 `SnapBar-{date}-{time}-{width}x{height}` 会填入本地日期、时间与成图像素尺寸。扩展名自动添加。保存时仍会弹窗确认路径，复制始终使用 PNG。
+「偏好设置 → 导出」可设置截图与贴图的默认保存目录、文件名模板和格式。例如 `SnipWeave-{date}-{time}-{width}x{height}` 会填入本地日期、时间与成图像素尺寸。扩展名自动添加。保存时仍会弹窗确认路径，复制始终使用 PNG。
 
 - **PNG**：默认格式，保留透明度。
 - **JPEG**：可调画质，透明区域填白。
@@ -58,6 +60,10 @@ bash Scripts/package.sh       # 生成 DMG 和 SHA-256 校验文件到 dist/
 
 发布包同时包含 arm64 和 x86_64，测试在本机架构上执行。Intel 实机与真实多屏测试尚待完成。
 
-默认使用临时签名，不是 Developer ID 签名，未经过 Apple 公证。重新构建后可能需要再次授权。可以通过环境变量 `SNAPBAR_SIGN_IDENTITY` 指定已有的本机签名身份。打包脚本不会公证、上传或发布文件。替换已有安装前请先备份。
+默认使用临时签名，不是 Developer ID 签名，未经过 Apple 公证。重新构建后可能需要再次授权。可以通过环境变量 `SNIPWEAVE_SIGN_IDENTITY` 指定已有的本机签名身份。打包脚本不会公证、上传或发布文件。替换已有安装前请先备份。
 
 [MIT 开源协议](LICENSE)
+
+---
+
+<p align="center"><img src="docs/brand/H8848-Studio.png" width="228" alt="H8848 Studio"></p>

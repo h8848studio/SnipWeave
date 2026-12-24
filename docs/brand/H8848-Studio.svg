@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="456" height="144" viewBox="0 0 456 144" role="img" aria-labelledby="title">
+  <title id="title">H8848 Studio</title>
+  <defs>
+    <linearGradient id="base" x1="56%" y1="100%" x2="44%" y2="0%">
+      <stop stop-color="#554ce6"/><stop offset="1" stop-color="#7899ff"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="102%" cy="22%" r="78%">
+      <stop stop-color="#af71ff" stop-opacity="0.9"/><stop offset="1" stop-color="#af71ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="96%" cy="111%" r="75%">
+      <stop stop-color="#58d7ff" stop-opacity="0.94"/><stop offset="1" stop-color="#58d7ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow3" cx="53%" cy="60%" r="47%">
+      <stop stop-color="#4b98ff" stop-opacity="0.75"/><stop offset="1" stop-color="#4b98ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow4" cx="19%" cy="-3%" r="64%">
+      <stop stop-color="#8393ff" stop-opacity="0.6"/><stop offset="1" stop-color="#8393ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="456" height="144" rx="16" fill="url(#base)"/>
+  <rect width="456" height="144" rx="16" fill="url(#glow1)"/>
+  <rect width="456" height="144" rx="16" fill="url(#glow2)"/>
+  <rect width="456" height="144" rx="16" fill="url(#glow3)"/>
+  <rect width="456" height="144" rx="16" fill="url(#glow4)"/>
+  <g transform="translate(26 24)">
+    <path fill="#fff" d="M0 6H20V46L0 66ZM76 6H96V60L76 40ZM0 96V76L34 42L44 52L64 27L96 70V96H76V76L64 59L46 81L34 70L20 84V96Z"/>
+    <path fill="#fff" d="M25 41L50 9L61 22L43 43L34 34Z"/>
+  </g>
+  <!-- Custom geometric numerals. -->
+  <g transform="translate(154 27)" fill="#fff" fill-rule="evenodd">
+    <path d="M0 0H13V22H37V0H50V57H37V34H13V57H0Z"/>
+    <path id="eight" transform="translate(60 0)" d="M25 -1C40 -1 48 5 48 15Q48 23 40 27Q50 31 50 41C50 52 40 58 25 58S0 52 0 41Q0 31 10 27Q2 23 2 15C2 5 10 -1 25 -1ZM25 9C18 9 15 12 15 16S18 23 25 23S35 20 35 16S32 9 25 9ZM25 33C17 33 13 36 13 40S17 48 25 48S37 45 37 40S33 33 25 33Z"/>
+    <path transform="translate(118 0)" d="M25 -1C40 -1 48 5 48 15Q48 23 40 27Q50 31 50 41C50 52 40 58 25 58S0 52 0 41Q0 31 10 27Q2 23 2 15C2 5 10 -1 25 -1ZM25 9C18 9 15 12 15 16S18 23 25 23S35 20 35 16S32 9 25 9ZM25 33C17 33 13 36 13 40S17 48 25 48S37 45 37 40S33 33 25 33Z"/>
+    <path transform="translate(175 0)" d="M0 35L29 0H45V34H53V45H45V57H32V45H0ZM14 34H32V12Z"/>
+    <path transform="translate(235 0)" d="M25 -1C40 -1 48 5 48 15Q48 23 40 27Q50 31 50 41C50 52 40 58 25 58S0 52 0 41Q0 31 10 27Q2 23 2 15C2 5 10 -1 25 -1ZM25 9C18 9 15 12 15 16S18 23 25 23S35 20 35 16S32 9 25 9ZM25 33C17 33 13 36 13 40S17 48 25 48S37 45 37 40S33 33 25 33Z"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="3.2" transform="translate(155 101)">
+    <path d="M18 1H5C-1 1 -1 9 5 9H13C19 9 19 17 13 17H0M52 1H72M62 1V19M106 0V10Q106 18 115 18Q124 18 124 10V0M159 1V17H168C181 17 181 1 168 1ZM213 0V19"/>
+    <rect x="248" y="1" width="20" height="16" rx="8"/>
+  </g>
+</svg>

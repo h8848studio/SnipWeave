@@ -1,4 +1,4 @@
-// Render the SnapBar viewfinder and folded capture ribbon at native iconset sizes.
+// Render the SnipWeave viewfinder and folded capture ribbon at native iconset sizes.
 import AppKit
 
 let root = URL(fileURLWithPath: CommandLine.arguments[1])

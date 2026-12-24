@@ -52,9 +52,9 @@ class App: NSObject, NSApplicationDelegate {
   var status: NSTextField!
   var previous: NSRunningApplication?
   func applicationDidFinishLaunching(_ notification: Notification) {
-    if let icon = NSImage(named: "SnapBarBlue") { NSApp.applicationIconImage = icon }
+    if let icon = NSImage(named: "SnipWeaveBlue") { NSApp.applicationIconImage = icon }
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    item.button?.image = snapBarMenuIcon()
+    item.button?.image = snipWeaveMenuIcon()
     InstallEventHandler(
       GetApplicationEventTarget(),
       { _, event, _ in
@@ -114,11 +114,11 @@ class App: NSObject, NSApplicationDelegate {
     line(L("登录时启动"), #selector(login))
     m.items.last?.state = SMAppService.mainApp.status == .enabled ? .on : .off
     m.addItem(.separator())
-    line(L("关于 SnapBar"), #selector(about))
+    line(L("关于 SnipWeave"), #selector(about))
     line(L("检查更新…"), #selector(checkUpdates))
-    line(L("退出 SnapBar"), #selector(quitApp))
+    line(L("退出 SnipWeave"), #selector(quitApp))
     item.menu = m
-    NSLog("SnapBar: %@ / %@", m.items[0].title, m.items[1].title)
+    NSLog("SnipWeave: %@ / %@", m.items[0].title, m.items[1].title)
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
@@ -357,7 +357,7 @@ class App: NSObject, NSApplicationDelegate {
 }
 let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
 let app = App()
-#if SNAPBAR_TESTS
+#if SNIPWEAVE_TESTS
 if CommandLine.arguments.contains("--test") {
   testJoin()
   testExport()
@@ -374,7 +374,7 @@ if CommandLine.arguments.contains("--local-test") {
 }
 if CommandLine.arguments.contains("--render-test") {
   testRender()
-  if let path = ProcessInfo.processInfo.environment["SNAPBAR_EDITOR_EXAMPLE"] {
+  if let path = ProcessInfo.processInfo.environment["SNIPWEAVE_EDITOR_EXAMPLE"] {
     try MainActor.assumeIsolated { try editorExample(path) }
   }
   exit(0)

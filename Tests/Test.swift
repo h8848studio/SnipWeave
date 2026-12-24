@@ -224,7 +224,7 @@ func testRender() {
   host.layoutSubtreeIfNeeded()
   precondition(doc.palette.superview === host && host.bounds.contains(doc.palette.frame))
   precondition(doc.render()?.height == 1000)
-  if let path = ProcessInfo.processInfo.environment["SNAPBAR_TEST_PREVIEW"] {
+  if let path = ProcessInfo.processInfo.environment["SNIPWEAVE_TEST_PREVIEW"] {
     let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
     host.cacheDisplay(in: host.bounds, to: rep)
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
@@ -233,14 +233,14 @@ func testRender() {
   doc.selectObject(CGPoint(x: 110, y: 375), clicks: 1)
   precondition(doc.selected == 1)
   doc.beginText(CGPoint(x: 185, y: 415))
-  doc.input?.stringValue = "SnapBar"
+  doc.input?.stringValue = "SnipWeave"
   doc.commit()
   doc.selectObject(CGPoint(x: 189, y: 420), clicks: 2)
   doc.input?.stringValue = "编辑"
   doc.commit()
   precondition(doc.marks.last?.text == "编辑")
   click("撤销")
-  precondition(doc.marks.last?.text == "SnapBar")
+  precondition(doc.marks.last?.text == "SnipWeave")
   print("Render PASS · long image, fixed toolbar and full export")
 }
 
@@ -257,7 +257,7 @@ func testLocal() throws {
   let attr: [NSAttributedString.Key: Any] = [
     .font: NSFont.systemFont(ofSize: 62, weight: .medium), .foregroundColor: NSColor.black,
   ]
-  ("SnapBar 2026" as NSString).draw(at: CGPoint(x: 80, y: 2250), withAttributes: attr)
+  ("SnipWeave 2026" as NSString).draw(at: CGPoint(x: 80, y: 2250), withAttributes: attr)
   ("本地文字识别" as NSString).draw(at: CGPoint(x: 80, y: 770), withAttributes: attr)
   ("Sample 5824" as NSString).draw(at: CGPoint(x: 80, y: 210), withAttributes: attr)
   NSGraphicsContext.restoreGraphicsState()
@@ -267,7 +267,7 @@ func testLocal() throws {
   precondition(
     text.contains("2026") && text.contains("5824") && text.components(separatedBy: "文字").count == 2)
   let code = CIFilter(
-    name: "CIQRCodeGenerator", parameters: ["inputMessage": Data("SnapBar-local-2026".utf8)])!
+    name: "CIQRCodeGenerator", parameters: ["inputMessage": Data("SnipWeave-local-2026".utf8)])!
     .outputImage!.transformed(by: CGAffineTransform(scaleX: 12, y: 12))
   let qr = CIContext().createCGImage(code, from: code.extent)!
   c.setFillColor(gray: 1, alpha: 1)
@@ -275,7 +275,7 @@ func testLocal() throws {
   precondition(tryNoCode(c.makeImage()!))
   c.draw(qr, in: CGRect(x: 200, y: 850, width: qr.width, height: qr.height))
   let decoded = try Recognition.read(c.makeImage()!, qr: true)
-  precondition(decoded == "SnapBar-local-2026")
+  precondition(decoded == "SnipWeave-local-2026")
   print("QR PASS")
   c.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
   c.fill(CGRect(x: 450, y: 1250, width: 100, height: 100))
@@ -329,7 +329,7 @@ func testLocal() throws {
   host.layoutSubtreeIfNeeded()
   precondition(
     panel.output.string == text && panel.copyButton.isEnabled && panel.output.frame.width > 200)
-  if let path = ProcessInfo.processInfo.environment["SNAPBAR_OCR_PREVIEW"] {
+  if let path = ProcessInfo.processInfo.environment["SNIPWEAVE_OCR_PREVIEW"] {
     let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
     host.cacheDisplay(in: host.bounds, to: rep)
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))

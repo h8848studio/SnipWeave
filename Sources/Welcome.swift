@@ -8,7 +8,7 @@ struct StartGuide: View {
       HStack(spacing: 14) {
         Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 66, height: 66)
         VStack(alignment: .leading, spacing: 4) {
-          Text("SnapBar").font(.largeTitle.bold())
+          Text("SnipWeave").font(.largeTitle.bold())
           Text(L("从菜单栏的 S 图标开始，截图与识别都在本机完成。")).foregroundStyle(.secondary)
         }
       }
@@ -68,7 +68,7 @@ extension App {
     let w = welcome ?? NSWindow(contentRect: .zero, styleMask: [.titled,.closable],
                                 backing: .buffered, defer: false)
     w.isReleasedWhenClosed = false
-    w.title = L("SnapBar · 使用指南")
+    w.title = L("SnipWeave · 使用指南")
     w.contentView = view
     w.setContentSize(view.fittingSize)
     if welcome == nil { w.center() }
@@ -79,8 +79,8 @@ extension App {
   @objc func about() {
     NSApp.activate(ignoringOtherApps: true)
     NSApp.orderFrontStandardAboutPanel(options: [
-      .applicationName: "SnapBar", .applicationVersion: appVersion,
-      .credits: NSAttributedString(string: L("本地截图与标注") + "\nMIT · SnapBar contributors")
+      .applicationName: "SnipWeave", .applicationVersion: appVersion,
+      .credits: NSAttributedString(string: L("本地截图与标注") + "\nH8848 Studio · MIT\nSmall tools. High standards.")
     ])
   }
 }
@@ -103,7 +103,7 @@ enum ReleaseInfo {
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
     var request = URLRequest(url: url, timeoutInterval: 12)
-    request.setValue("SnapBar/" + appVersion, forHTTPHeaderField: "User-Agent")
+    request.setValue("SnipWeave/" + appVersion, forHTTPHeaderField: "User-Agent")
     let (data, response) = try await session.data(for: request)
     guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
     return try JSONDecoder().decode(Release.self, from: data).tag_name
@@ -111,7 +111,7 @@ enum ReleaseInfo {
 }
 extension App {
   @objc func checkUpdates() {
-    guard let repo = Bundle.main.object(forInfoDictionaryKey: "SnapBarRepository") as? String,
+    guard let repo = Bundle.main.object(forInfoDictionaryKey: "SnipWeaveRepository") as? String,
       ReleaseInfo.valid(repo) else { alert(L("此版本尚未配置发布仓库，未联网。")); return }
     guard !checking else { return }
     checking = true

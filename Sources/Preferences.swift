@@ -82,10 +82,10 @@ struct PreferencesView: View {
     HStack(spacing: 0) {
       VStack(alignment: .leading, spacing: 6) {
         HStack(spacing: 5) {
-          Image(nsImage: NSImage(named: "SnapBarBlue") ?? NSApp.applicationIconImage).resizable()
+          Image(nsImage: NSImage(named: "SnipWeaveBlue") ?? NSApp.applicationIconImage).resizable()
             .frame(width: 48, height: 48)
           VStack(alignment: .leading, spacing: 2) {
-            Text("SnapBar").font(.headline)
+            Text("SnipWeave").font(.headline).lineLimit(1).minimumScaleFactor(0.85)
             Text(appVersion).font(.caption).foregroundStyle(.secondary)
           }
         }.padding(.bottom, 16)
@@ -159,11 +159,11 @@ struct PreferencesView: View {
             Text(UILanguage.english ? "System" : "跟随系统").tag("system")
           }.pickerStyle(.segmented).onChange(of: language) { _, _ in
             model.note = ""
-            model.window?.title = L("SnapBar 偏好设置")
+            model.window?.title = L("SnipWeave 偏好设置")
             app.refreshLanguage()
           }
           Toggle(
-            L("登录时启动 SnapBar"),
+            L("登录时启动 SnipWeave"),
             isOn: Binding(
               get: { model.launch },
               set: { _ in
@@ -316,7 +316,7 @@ extension App {
         contentRect: NSRect(x: 0, y: 0, width: 768, height: 492),
         styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
     if preferences == nil {
-      w.title = L("SnapBar 偏好设置")
+      w.title = L("SnipWeave 偏好设置")
       w.isReleasedWhenClosed = false
       w.center()
       preferences = w

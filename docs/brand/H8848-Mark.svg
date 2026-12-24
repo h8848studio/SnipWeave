@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
   <title>H8848 Studio — monochrome</title>
   <g transform="translate(24 21)">
-    <path fill="#101d33" d="M0 6H20V46L0 66ZM76 6H96V60L76 40ZM0 96V76L34 42L44 52L64 27L96 70V96H76V76L64 59L46 81L34 70L20 84V96Z"/>
+    <path fill="#101d33" d="M0 96V76L34 42L44 52L64 27L96 70V96H76V76L64 59L46 81L34 70L20 84V96Z"/>
     <path fill="#101d33" d="M25 41L50 9L61 22L43 43L34 34Z"/>
   </g>
 </svg>

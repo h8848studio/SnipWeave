@@ -23,7 +23,7 @@
   <rect width="144" height="144" rx="0" fill="url(#glow3)"/>
   <rect width="144" height="144" rx="0" fill="url(#glow4)"/>
   <g transform="translate(24 21)">
-    <path fill="#fff" d="M0 6H20V46L0 66ZM76 6H96V60L76 40ZM0 96V76L34 42L44 52L64 27L96 70V96H76V76L64 59L46 81L34 70L20 84V96Z"/>
+    <path fill="#fff" d="M0 96V76L34 42L44 52L64 27L96 70V96H76V76L64 59L46 81L34 70L20 84V96Z"/>
     <path fill="#fff" d="M25 41L50 9L61 22L43 43L34 34Z"/>
   </g>
 </svg>

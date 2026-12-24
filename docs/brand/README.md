@@ -4,7 +4,7 @@
 
 ![H8848 Studio](H8848-Studio.svg)
 
-The H frames a Himalayan ridge. The detached summit and the white snow line echo the negative space in SnipWeave’s capture frame.
+A Himalayan ridge forms the studio mark. The detached summit and the white snow line echo the negative space in SnipWeave’s capture frame.
 
 - [Horizontal lockup](H8848-Studio.svg) · [1368 × 432 PNG](H8848-Studio.png)
 - [Square avatar](H8848-Avatar.svg) · [1008 × 1008 PNG](H8848-Avatar.png)

@@ -10,7 +10,7 @@ English · [简体中文](README.zh-CN.md) · [Changes](CHANGELOG.md) · [Contri
 
 ## Try it
 
-**0.8.0 preview · Apple silicon · macOS 14+**. Build from source on a Mac with Xcode and the Swift toolchain. From the repository root:
+**0.9.0 preview · Apple silicon + Intel (Universal) · macOS 14+**. Build from source on a Mac with Xcode and the Swift toolchain. From the repository root:
 
 ```sh
 bash build.sh
@@ -27,14 +27,23 @@ Quit older copies first. Look for the framed **S** in the menu bar. Grant SnapBa
 | Select or adjust an annotation | V |
 | Read text / QR code | O / Q |
 | Pick a color / draw a magnifier | P / M |
-| Copy / save PNG / cancel | Double-click or Return / ⌘S / Esc |
+| Copy / save / cancel | Double-click or Return / ⌘S / Esc |
 
 **Scrolling:** Select just the moving content, excluding fixed bars. Wait for the preview, then scroll down slowly. Scroll back up to trim. Choose **Finish & Edit** to annotate the full image. Repetitive rows, animation, blank areas and fast jumps can cause mismatches. If the height stops growing, scroll back slightly. Check the result before sharing. The limit is 32,000 pixels high or 45 megapixels.
 
 **Already have an image?** Choose **Edit Clipboard Image…**. Pin the result above other windows, add a background, or copy the edited image. In **Settings** you can change capture shortcuts, reorder tools, customize backgrounds and choose English, Simplified Chinese or the system default.
 
+## Saving files
+
+**Settings → Export** sets the initial folder, filename template and default format for screenshots and pins. For example, `SnapBar-{date}-{time}-{width}x{height}` uses the local date and time and final pixel dimensions. SnapBar adds the extension. Confirm the name and destination in the save dialog. Copying always uses PNG.
+
+- **PNG** (default) preserves transparency.
+- **JPEG** has adjustable quality and flattens transparent regions onto white.
+- **Lossless WebP** preserves transparency, with a maximum of 16,384 pixels per side. Oversized captures offer PNG instead. This simple encoder favors flat UI areas; photos or gradients may be larger than PNG.
+
 ## Privacy and limitations
 
+- No background update polling. The default build has no repository configured and does not check online. In a configured build, **Check for Updates…** requests the latest stable release from GitHub only when you click it. No image data is included. Downloads and installation are manual.
 - Screen capture, OCR, QR decoding and stitching run on the Mac. SnapBar does not send screenshots to a server or automatically open decoded links.
 - Clipboard editing reads an image only on request. Copying replaces the current clipboard. Optional history starts off and lives in memory until disabled or the app quits.
 - Window selection captures the **visible rectangle**, not covered content. Pixelation is not secure redaction. Remove sensitive material before sharing.
@@ -46,6 +55,8 @@ bash Scripts/test.sh --core   # synthetic stitching tests
 bash Scripts/test.sh          # also exercises UI and Vision in a graphical session
 bash Scripts/package.sh       # builds a DMG and SHA-256 file in dist/
 ```
+
+Release builds include both arm64 and x86_64; tests run on the host architecture. Intel hardware and physical multi-monitor testing are still pending.
 
 The default build uses an ad hoc signature, not Developer ID or Apple notarization. A rebuild may require renewed screen recording permission. Set `SNAPBAR_SIGN_IDENTITY` to an existing local code signing identity to use it instead. The packaging script does not notarize, upload or publish anything. Do not replace an existing installation without backing it up.
 

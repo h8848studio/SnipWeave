@@ -57,7 +57,7 @@ final class FloatingShot: NSPanel {
       i.state = checked ? .on : .off
     }
     add(L("复制原图"), 1)
-    add(L("另存为 PNG…"), 2)
+    add(L("另存为…"), 2)
     m.addItem(.separator())
     add(L("保持置顶"), 3, level == .floating)
     add(L("适应屏幕"), 4)

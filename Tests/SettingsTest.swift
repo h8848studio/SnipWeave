@@ -51,7 +51,10 @@ import SwiftUI
     contentRect: rect, styleMask: [.titled, .closable], backing: .buffered, defer: false)
   let model = PreferencesModel()
   model.window = window
-  for i in 0..<5 {
+  let guide = NSHostingView(rootView: StartGuide())
+  precondition(guide.fittingSize.width == 570 && guide.fittingSize.height < 620)
+  model.conflicts = [0,1]
+  for i in 0..<6 {
     let ui = NSHostingView(rootView: PreferencesView(model: model, page: i))
     window.contentView = ui
     ui.layoutSubtreeIfNeeded()

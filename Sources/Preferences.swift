@@ -4,6 +4,7 @@ import SwiftUI
 final class PreferencesModel: ObservableObject {
   @Published var active: Int?
   @Published var chords = Chord.stored
+  @Published var conflicts = app.conflicts
   @Published var note = ""
   @Published var launch = SMAppService.mainApp.status == .enabled
   @Published var order = Array(
@@ -17,6 +18,7 @@ final class PreferencesModel: ObservableObject {
     window?.recorder = nil
     active = nil
     app.refresh()
+    conflicts = app.conflicts
     note = ""
   }
   func start(_ slot: Int) {
@@ -45,6 +47,7 @@ final class PreferencesModel: ObservableObject {
   }
   func apply(_ list: [Chord]) {
     stop()
+    defer { conflicts = app.conflicts }
     if let error = app.applyKeys(list) {
       note = error
     } else {
@@ -73,7 +76,7 @@ struct PreferencesView: View {
   @AppStorage(UILanguage.key) var language = UILanguage.defaultChoice
   var sections: [(String, String)] { [
     (L("常规"), "gearshape"), (L("快捷键"), "keyboard"), (L("工具栏"), "slider.horizontal.3"), (L("截图背景"), "photo"),
-    (L("贴图"), "pin"),
+    (L("贴图"), "pin"), (L("导出"), "square.and.arrow.down"),
   ] }
   var body: some View {
     HStack(spacing: 0) {
@@ -123,6 +126,7 @@ struct PreferencesView: View {
             Spacer()
             Button(L("恢复原图")) { effect = Backdrop() }
           }
+        case 5: ExportSettings()
         default:
           GroupBox {
             VStack(alignment: .leading, spacing: 18) {
@@ -134,7 +138,7 @@ struct PreferencesView: View {
               }
             }.padding(12)
           }
-          Text(L("拖动图片移动，滚轮或双指缩放。右键可切换置顶、调整透明度、复制原图或保存 PNG。")).foregroundStyle(.secondary).fixedSize(
+          Text(L("拖动图片移动，滚轮或双指缩放。右键可切换置顶、调整透明度、复制原图或保存图片。")).foregroundStyle(.secondary).fixedSize(
             horizontal: false, vertical: true)
           Button(L("恢复默认")) {
             pinTop = true
@@ -203,6 +207,9 @@ struct PreferencesView: View {
                 i == 0 ? L("区域截图") : L("滚动长截图"),
                 systemImage: i == 0 ? "viewfinder" : "arrow.up.and.down.square")
               Spacer()
+              if model.conflicts.contains(i) {
+                Label(L("未注册"), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+              }
               Button {
                 model.start(i)
               } label: {
@@ -212,6 +219,12 @@ struct PreferencesView: View {
             if i == 0 { Divider() }
           }
         }.padding(12)
+      }
+      if !model.conflicts.isEmpty && model.active == nil {
+        HStack {
+          Text(L("快捷键未注册，请在偏好设置中更换或退出冲突应用。")).foregroundStyle(.orange)
+          Button(L("重新注册")) { app.refresh(); model.conflicts = app.conflicts }
+        }
       }
       Text(model.note).foregroundStyle(.secondary)
       Button(L("恢复默认快捷键")) { model.apply(Chord.standard) }

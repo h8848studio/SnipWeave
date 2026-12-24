@@ -9,9 +9,9 @@ mkdir -p dist
 stage=$(mktemp -d "$PWD/build/dmg.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 ditto --norsrc "$app" "$stage/SnapBar.app"
-codesign --verify --strict "$stage/SnapBar.app"
+codesign --verify --strict --all-architectures "$stage/SnapBar.app"
 ln -s /Applications "$stage/Applications"
-file="SnapBar-$version-arm64.dmg"
+file="SnapBar-$version-universal.dmg"
 hdiutil create -ov -format UDZO -fs HFS+ -volname "SnapBar $version" -srcfolder "$stage" "dist/$file"
 hdiutil verify "dist/$file"
 cd dist

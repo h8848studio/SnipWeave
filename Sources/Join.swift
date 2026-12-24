@@ -44,12 +44,16 @@ struct Rows {
     var result = 0
     // Test zero first (stationary UI is the most frequent sample). Positive
     // shifts add content; negative shifts roll back earlier accepted rows.
-    for index in 0...(2 * maxShift) {
+    candidates: for index in 0...(2 * maxShift) {
       let d = index.isMultiple(of: 2) ? -(index / 2) : (index + 1) / 2
       var total = 0
       var n = 0
       var detail = 0
-      for y in stride(from: top + max(0, -d), to: h - max(0, d) - bottom - 1, by: max(1, h / 360))
+      // A partial sum above this bound cannot be a match or its ambiguous runner-up.
+      let step = max(1, h / 360)
+      let count = (h - abs(d) - top - bottom - 1 + step - 1) / step
+      let ceiling = count * 19 * 5
+      for y in stride(from: top + max(0, -d), to: h - max(0, d) - bottom - 1, by: step)
       {
         for x in stride(from: 4, to: 60, by: 3) {
           let a = (y + d) * 64 + x
@@ -60,6 +64,7 @@ struct Rows {
           detail += abs(v - Int(data[a + 64])) + abs(w - Int(next.data[b + 64]))
           n += 1
         }
+        if total > ceiling { continue candidates }
       }
       if d == 0 && total == 0 { return 0 }
       if detail < n / 5 { continue }

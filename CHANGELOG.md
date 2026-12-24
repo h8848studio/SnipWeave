@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.8.0 — Unreleased
+## 0.9.0 — Unreleased
+
+- Add folder, name template, PNG, JPEG quality and lossless WebP settings for captures and pins.
+- Encode saved files on a serial background queue; reduce temporary WebP memory and skip unlikely scroll matches early.
+- Add a permission-aware quick guide, shortcut conflict warnings, About and optional manual release checks. No repository is configured by default.
+- Build a Universal macOS 14+ app and DMG. Intel device testing and Apple notarization remain pending.
+
+## 0.8.0 — Local preview
 
 First open-source preview. No public binary release yet.
 

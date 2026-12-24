@@ -8,27 +8,6 @@ func alert(_ msg: String) {
   a.messageText = msg
   a.runModal()
 }
-func exportImage(_ image: CGImage, save: Bool = false) {
-  let rep = NSBitmapImageRep(cgImage: image)
-  guard let png = rep.representation(using: .png, properties: [:]) else {
-    alert(L("图像转换失败"))
-    return
-  }
-  if save {
-    let p = NSSavePanel()
-    p.allowedContentTypes = [.png]
-    p.nameFieldStringValue = "SnapBar-\(Int(Date().timeIntervalSince1970)).png"
-    if p.runModal() == .OK, let url = p.url {
-      do {
-        try png.write(to: url, options: .atomic)
-        app.record(image, png)
-      } catch { alert(error.localizedDescription) }
-    }
-  } else {
-    if LocalClipboard.putPNG(png) { app.record(image, png) } else { alert(L("无法写入剪贴板")) }
-  }
-}
-
 class Surface: NSWindow { override var canBecomeKey: Bool { true } }
 class App: NSObject, NSApplicationDelegate {
   var item: NSStatusItem!
@@ -61,49 +40,8 @@ class App: NSObject, NSApplicationDelegate {
   @objc func removePin(_ n: Notification) {
     pins.removeAll { $0 === n.object as? NSPanel }
   }
-  @objc func guide() {
-    if welcome == nil {
-      let w = NSWindow(
-        contentRect: NSRect(x: 0, y: 0, width: 500, height: 300), styleMask: [.titled, .closable],
-        backing: .buffered, defer: false)
-      w.isReleasedWhenClosed = false
-      w.center()
-      welcome = w
-    }
-    let w = welcome!
-    w.title = L("SnapBar · 使用指南")
-    let content = NSView(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
-    w.contentView = content
-    func line(_ t: String, _ y: Int, _ font: NSFont) {
-      let l = NSTextField(labelWithString: t)
-      l.font = font
-      l.frame = NSRect(x: 26, y: y, width: 458, height: 26)
-      content.addSubview(l)
-    }
-    line("SnapBar  " + appVersion, 249, .boldSystemFont(ofSize: 22))
-    let items = item.menu!.items
-    line(items[0].title + "        " + items[1].title, 219, .boldSystemFont(ofSize: 16))
-    line(L("O 文字识别   Q 二维码   P 取色   M 放大镜   ·   菜单栏可启用历史"), 191, .systemFont(ofSize: 13))
-    line(L("按 V 移动或修改标注，Delete 删除，双击空白处或回车复制。"), 170, .systemFont(ofSize: 14))
-    line(L("长截图：手动下滚拼接，上滚裁剪。预览框显示当前可见部分。"), 142, .systemFont(ofSize: 14))
-    line(L("单击选窗口 · 方向键移动 1 像素 · Shift 加速至 10 像素"), 122, .systemFont(ofSize: 13))
-    line(L("在「偏好设置」中更改快捷键、工具栏、背景和贴图。"), 102, .systemFont(ofSize: 13))
-    line(
-      CGPreflightScreenCaptureAccess() ? L("屏幕录制已授权") : L("首次使用请允许屏幕录制，按系统提示重新打开应用。"), 75,
-      .systemFont(ofSize: 13))
-    for (i, t) in [L("屏幕录制权限…"), L("重新注册"), L("开始截图")].enumerated() {
-      let b = NSButton(
-        title: t, target: self, action: [#selector(privacy), #selector(retry), #selector(still)][i])
-      b.frame = NSRect(x: 20 + i * 155, y: 21, width: 146, height: 34)
-      content.addSubview(b)
-    }
-    NSApp.activate(ignoringOtherApps: true)
-    w.makeKeyAndOrderFront(nil)
-  }
-  @objc func retry() {
-    refresh()
-    guide()
-  }
+  var checking = false
+  var conflicts = Set<Int>()
   var keys = [EventHotKeyRef]()
   var filter: SCContentFilter?
   var screen: NSScreen!
@@ -148,6 +86,7 @@ class App: NSObject, NSApplicationDelegate {
   }
   @objc func refresh() {
     releaseKeys()
+    conflicts.removeAll()
     shelfMenu.supermenu?.items.first(where: { $0.submenu === shelfMenu })?.submenu = nil
     let m = NSMenu()
     func line(_ name: String, _ action: Selector) {
@@ -157,6 +96,7 @@ class App: NSObject, NSApplicationDelegate {
     for (idx, chord) in Chord.stored.enumerated() {
       let title = idx == 0 ? L("区域截图") : L("滚动长截图")
       let ok = register(chord, idx)
+      if !ok { conflicts.insert(idx) }
       line(
         title + "     " + chord.label + (ok ? "" : L("（未注册）")),
         idx == 0 ? #selector(still) : #selector(longShot))
@@ -174,6 +114,8 @@ class App: NSObject, NSApplicationDelegate {
     line(L("登录时启动"), #selector(login))
     m.items.last?.state = SMAppService.mainApp.status == .enabled ? .on : .off
     m.addItem(.separator())
+    line(L("关于 SnapBar"), #selector(about))
+    line(L("检查更新…"), #selector(checkUpdates))
     line(L("退出 SnapBar"), #selector(quitApp))
     item.menu = m
     NSLog("SnapBar: %@ / %@", m.items[0].title, m.items[1].title)
@@ -183,6 +125,13 @@ class App: NSObject, NSApplicationDelegate {
     if window == nil && panel == nil { showPreferences() }
     return true
   }
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard pendingExports > 0 else { return .terminateNow }
+    waitingForExports = true
+    return .terminateLater
+  }
+  var pendingExports = 0
+  var waitingForExports = false
   @objc func quitApp() { NSApp.terminate(nil) }
   @objc func login() {
     do {
@@ -411,6 +360,7 @@ let app = App()
 #if SNAPBAR_TESTS
 if CommandLine.arguments.contains("--test") {
   testJoin()
+  testExport()
   exit(0)
 }
 let _ = NSApplication.shared

@@ -16,8 +16,20 @@ swift -module-cache-path "$cache" Scripts/Icon.swift "$work/SnapBar.iconset"
 iconutil -c icns "$work/SnapBar.iconset" -o "$bundle/Contents/Resources/SnapBarBlue.icns"
 cp Resources/Info.plist "$bundle/Contents/"
 plutil -lint "$bundle/Contents/Info.plist"
-swiftc -swift-version 5 -target arm64-apple-macos14.0 -module-cache-path "$cache" \
-  "${flags[@]}" Sources/*.swift -o "$bundle/Contents/MacOS/SnapBar"
+archs=(arm64 x86_64)
+if [[ "$app" == build/tests/* ]]; then archs=("$(uname -m)"); fi
+bins=()
+for arch in "${archs[@]}"; do
+  swiftc -swift-version 5 -target "$arch-apple-macos14.0" -module-cache-path "$cache" \
+    "${flags[@]}" Sources/*.swift -o "$work/SnapBar-$arch"
+  bins+=("$work/SnapBar-$arch")
+done
+lipo -create "${bins[@]}" -output "$bundle/Contents/MacOS/SnapBar"
+lipo "$bundle/Contents/MacOS/SnapBar" -verify_arch "${archs[@]}"
+if [[ -n "${SNAPBAR_REPOSITORY:-}" && "$app" == build/release/* ]]; then
+  [[ "$SNAPBAR_REPOSITORY" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$ ]] || exit 2
+  plutil -insert SnapBarRepository -string "$SNAPBAR_REPOSITORY" "$bundle/Contents/Info.plist"
+fi
 if [[ "$app" == build/tests/* ]]; then
   plutil -replace CFBundleIdentifier -string org.snapbar.SnapBar.Tests "$bundle/Contents/Info.plist"
 fi

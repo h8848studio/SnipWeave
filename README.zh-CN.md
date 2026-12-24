@@ -1,25 +1,28 @@
-<p align="center"><img src="Resources/SnipWeave.png" width="108" alt="SnipWeave"></p>
+<p align="center"><img src="Resources/SnipWeave.png" width="92" alt=""></p>
+<h1 align="center">SnipWeave</h1>
+<p align="center"><strong>长截图多截了一段？往回滚就能裁掉。</strong><br>原生 Mac 截图工具 · 原地标注 · 双击复制 · 本地文字识别</p>
 
-# SnipWeave
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.0"><strong>下载预览版 v0.9.0 与校验文件</strong></a> · <a href="README.md">English</a> · <a href="docs/Guide.zh-CN.md">使用指南</a> · <a href="LICENSE">MIT</a></p>
 
-**H8848 Studio** · Small tools. High standards.
+![手动向下滚动，预览从 420 增至 1380 像素；往回滚动，橙框表示裁剪至 1060 像素](docs/demos/scroll.gif)
 
-**框选后直接标注，双击复制。** SnipWeave 是一款原生 macOS 菜单栏截图工具，支持普通截图、手动滚动长截图和剪贴板图片编辑。无需账号，不依赖第三方软件包。
+**⇧⌘S** 框选滚动区域，慢慢下滚。右侧绿框显示当前拼接位置，往回滚时橙框表示正在裁剪。点「结束并编辑」后即可在整张长图上标注。
 
-[English](README.md) · 简体中文 · [使用指南](docs/Guide.zh-CN.md) · [版本记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md)
+| 原地标注 · ⇧⌘A | 放大细节 · M |
+| --- | --- |
+| ![在选区内画框、加箭头和序号](docs/demos/annotate.gif) | ![拖出两倍放大镜，突出图表中的数字](docs/demos/magnify.gif) |
+| 框选后直接画重点，双击空白处复制。 | 放大关键数字，同时保留图表全貌。 |
 
-![用 SnipWeave 在示例图表上标注矩形、箭头和序号](docs/images/editor.png)
+<sub>动图使用合成数据和应用自身界面离屏渲染，不是用户桌面录像。</sub>
 
 ## 快速开始
 
-**0.9.0 预览版 · 仅支持 Apple 芯片（M1 及后续机型，ARM64） · macOS 14 及以上**。准备好 Xcode 和 Swift 工具链后，在仓库根目录执行：
+**仅支持 Apple 芯片（M1 及后续机型，ARM64）和 macOS 14 及以上版本。** 预览版未经 Apple 公证，系统可能阻止打开。也可安装 Xcode 后在仓库根目录构建：
 
 ```sh
 bash build.sh
 open build/release/SnipWeave.app
 ```
-
-[下载 ARM64 安装包及 SHA-256 校验文件](https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.0) · 本预览版未经 Apple 公证。
 
 先退出其他版本，避免快捷键冲突。点击菜单栏带取景框的 **S**，按提示在「系统设置 → 隐私与安全性」允许 SnipWeave 录制屏幕，必要时重新打开应用。手动滚动不需要辅助功能权限。
 
@@ -64,7 +67,7 @@ bash Scripts/package.sh       # 生成 DMG 和 SHA-256 校验文件到 dist/
 
 默认使用临时签名，不是 Developer ID 签名，未经过 Apple 公证。重新构建后可能需要再次授权。可以通过环境变量 `SNIPWEAVE_SIGN_IDENTITY` 指定已有的本机签名身份。打包脚本不会公证、上传或发布文件。替换已有安装前请先备份。
 
-[MIT 开源协议](LICENSE)
+[参与开发](CONTRIBUTING.md) · [版本记录](CHANGELOG.md) · [MIT 开源协议](LICENSE)
 
 ---
 

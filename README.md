@@ -1,25 +1,28 @@
-<p align="center"><img src="Resources/SnipWeave.png" width="108" alt="SnipWeave"></p>
+<p align="center"><img src="Resources/SnipWeave.png" width="92" alt=""></p>
+<h1 align="center">SnipWeave</h1>
+<p align="center"><strong>Scrolled too far? Scroll back to trim.</strong><br>A native Mac screenshot tool with inline annotation, double-click copy and on-device OCR.</p>
 
-# SnipWeave
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.0"><strong>Download v0.9.0 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
 
-**H8848 Studio** · Small tools. High standards.
+![Scroll down to extend a 420 px capture to 1,380 px, then back up to trim it to 1,060 px](docs/demos/scroll.gif)
 
-**Capture and annotate without leaving the screen.** SnipWeave is a native macOS menu bar app for area captures, scrolling screenshots and quick edits. It runs locally, with no account or third-party packages.
+**⇧⌘S** selects a scrolling region. Scroll down slowly to stitch. The green outline tracks your position; it turns orange when you scroll back up to trim. Choose **Finish & Edit** to annotate the entire image.
 
-English · [简体中文](README.zh-CN.md) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+| Annotate in place · ⇧⌘A | Magnify a detail · M |
+| --- | --- |
+| ![Draw a box, arrow and numbered marker inside the capture](docs/demos/annotate.gif) | ![Drag a 2× magnifier over a chart label](docs/demos/magnify.gif) |
+| Mark up the selection and double-click a blank spot to copy. | Highlight a number without cropping away the chart. |
 
-![SnipWeave editor annotating a sample chart with a rectangle, arrow and numbered marker](docs/images/editor.png)
+<sub>Animations use synthetic data rendered with the app’s own views, not a desktop recording.</sub>
 
 ## Try it
 
-**0.9.0 preview · Apple silicon only (M1 or later, ARM64) · macOS 14+**. Build from source on a Mac with Xcode and the Swift toolchain. From the repository root:
+**Apple silicon only (M1 or later, ARM64) · macOS 14+.** Apple has not notarized this preview, so macOS may block it. To build from source with Xcode installed, run these commands from the repository root:
 
 ```sh
 bash build.sh
 open build/release/SnipWeave.app
 ```
-
-[Download the ARM64 DMG and SHA-256 checksum](https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.0) · This preview is not notarized by Apple.
 
 Quit older copies first. Look for the framed **S** in the menu bar. Grant SnipWeave screen recording permission in **System Settings → Privacy & Security** and reopen it if prompted. Manual scrolling does not require Accessibility access.
 
@@ -64,7 +67,7 @@ Tests and releases target arm64 only. Intel Macs are not supported. Physical mul
 
 The default build uses an ad hoc signature, not Developer ID or Apple notarization. A rebuild may require renewed screen recording permission. Set `SNIPWEAVE_SIGN_IDENTITY` to an existing local code signing identity to use it instead. The packaging script does not notarize, upload or publish anything. Do not replace an existing installation without backing it up.
 
-[MIT license](LICENSE)
+[Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 ---
 

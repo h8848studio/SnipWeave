@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>particles</key>
+	<string>的了是在和与</string>
+	<key>replacements</key>
+	<array>
+		<dict>
+			<key>pattern</key>
+			<string>(^|[\s（(：:，、])[vV]O(?=\.\d+\.\d+(?:$|[\s。，、）),]))</string>
+			<key>replacement</key>
+			<string>$1v0</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>(?i)(^|[\s（(，、])macos(?=\s+[\p{Han}\d]|[，。）])</string>
+			<key>replacement</key>
+			<string>$1macOS</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>((?:按下?|快捷键[：:]?)\s*)(?:[389$g]|%6?)(?=\s*\+\s*(?:(?:Shift|Option|Control)\s*\+\s*)?[A-Z](?:\s|[\p{Han}，。]|$))</string>
+			<key>replacement</key>
+			<string>$1⌘</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>(^|\s)(联系|电子)邮\p{Han}?(?=[：:]\s*[\w.+-]+@[\w.-]+\.\w+)</string>
+			<key>replacement</key>
+			<string>$1$2邮箱</string>
+		</dict>
+	</array>
+	<key>warmUp</key>
+	<string>SnipWeave 文字</string>
+</dict>
+</plist>

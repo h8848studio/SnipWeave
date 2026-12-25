@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.6 — Public preview (Build 30)
+
+- Move English and Simplified Chinese interface text into language packs.
+  Preserve toolbar order and hidden tools saved by earlier versions.
+- Recover from a stalled capture request so the next shortcut can work.
+  Keep the stitched image available when scrolling capture times out.
+- Explain how to grant screen recording access or repair a stale permission
+  entry in English and Simplified Chinese. The alert opens recording settings
+  directly without issuing another permission request.
+- Keep the same bundle ID and pin the release signing certificate. Upgrading
+  from the ad hoc v0.9.5 build may require granting screen recording access
+  again. The preview is not notarized.
+
 ## 0.9.5 — Public preview
 
 - Keep the annotation toolbar visible while drawing. Move it out of the

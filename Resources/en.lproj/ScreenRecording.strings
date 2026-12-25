@@ -1,0 +1,14 @@
+"title" = "Screen Recording Access Required";
+"enable" = "In System Settings → Privacy & Security → Screen & System Audio Recording, enable SnipWeave, then reopen it.";
+"repair" = "Already enabled? Quit SnipWeave. In the recording list, select only SnipWeave and click − to remove its entry. Click + to add SnipWeave from Applications. Enable it and reopen the app.";
+"historyWarning" = "Save any captures you need first. Quitting or restarting the app clears temporary history.";
+"restart" = "Restart SnipWeave";
+"finishExport" = "Finish capturing and exporting first.";
+"saveScroll" = "Save your scrolling capture before checking Screen Recording access.";
+"guide" = "Allow screen recording in Privacy & Security, then reopen if prompted. Accessibility access is not required.";
+"label" = "Screen Recording";
+"allowed" = "Allowed";
+"denied" = "Not allowed";
+"settings" = "System Settings…";
+"menu" = "Screen Recording…";
+"cancel" = "Cancel";

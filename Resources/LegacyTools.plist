@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>二维码</key>
+	<string>tool.qr</string>
+	<key>保存</key>
+	<string>tool.save</string>
+	<key>删除</key>
+	<string>tool.delete</string>
+	<key>取消</key>
+	<string>tool.cancel</string>
+	<key>取色</key>
+	<string>tool.colorPicker</string>
+	<key>圆形</key>
+	<string>tool.ellipse</string>
+	<key>复制</key>
+	<string>tool.copy</string>
+	<key>序号</key>
+	<string>tool.number</string>
+	<key>撤销</key>
+	<string>tool.undo</string>
+	<key>放大镜</key>
+	<string>tool.magnifier</string>
+	<key>文字</key>
+	<string>tool.text</string>
+	<key>文字识别</key>
+	<string>tool.ocr</string>
+	<key>画笔</key>
+	<string>tool.pen</string>
+	<key>矩形</key>
+	<string>tool.rectangle</string>
+	<key>箭头</key>
+	<string>tool.arrow</string>
+	<key>背景</key>
+	<string>tool.background</string>
+	<key>荧光笔</key>
+	<string>tool.highlight</string>
+	<key>贴图</key>
+	<string>tool.pin</string>
+	<key>选择</key>
+	<string>tool.select</string>
+	<key>重做</key>
+	<string>tool.redo</string>
+	<key>长截图</key>
+	<string>tool.scroll</string>
+	<key>颜色与粗细</key>
+	<string>tool.style</string>
+	<key>马赛克</key>
+	<string>tool.pixelate</string>
+</dict>
+</plist>

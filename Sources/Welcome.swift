@@ -9,29 +9,29 @@ struct StartGuide: View {
         Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 66, height: 66)
         VStack(alignment: .leading, spacing: 4) {
           Text("SnipWeave").font(.largeTitle.bold())
-          Text(L("从菜单栏的 S 图标开始，截图与识别都在本机完成。")).foregroundStyle(.secondary)
+          Text(L("welcome.start")).foregroundStyle(.secondary)
         }
       }
       Divider()
       HStack {
-        Label(L("屏幕录制"), systemImage: "display").font(.headline)
+        Label(RecordingCopy.label.text, systemImage: "display").font(.headline)
         Spacer()
         if allowed {
-          Label(L("已授权"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+          Label(RecordingCopy.allowed.text, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
         } else {
-          Button(L("系统设置…")) { app.privacy() }
+          Button(RecordingCopy.settings.text) { app.privacy() }
         }
       }
       if !allowed {
-        Text(L("在隐私与安全性中开启屏幕录制，按系统提示重新打开应用。无需辅助功能。"))
+        Text(RecordingCopy.guide.text)
           .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       ForEach(0..<2, id: \.self) { i in
         HStack(spacing: 14) {
           Image(systemName: i == 0 ? "viewfinder" : "arrow.up.and.down.square").font(.title2).frame(width: 26)
           VStack(alignment: .leading, spacing: 4) {
-            Text(i == 0 ? L("区域截图") : L("滚动长截图")).font(.headline)
-            Text(i == 0 ? L("单击选窗口 · 方向键移动 1 像素 · Shift 加速至 10 像素") : L("框选内容，下滚拼接，上滚裁剪，结束后再编辑。"))
+            Text(i == 0 ? L("capture.area") : L("capture.scrolling")).font(.headline)
+            Text(i == 0 ? L("capture.adjust") : L("welcome.scroll"))
               .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           }
           Spacer()
@@ -41,18 +41,18 @@ struct StartGuide: View {
         }
       }
       if !conflicts.isEmpty {
-        Text(L("快捷键未注册，请在偏好设置中更换或退出冲突应用。")).foregroundStyle(.orange)
+        Text(L("shortcut.conflict")).foregroundStyle(.orange)
       }
-      Text(L("双击复制 · ⌘S 保存 · Esc 取消")).font(.callout)
+      Text(L("welcome.finish")).font(.callout)
       Divider()
       HStack {
-        Button(L("偏好设置…")) {
+        Button(L("menu.settings")) {
           app.welcome?.orderOut(nil)
           app.showPreferences()
         }
         Spacer()
-        Button(L("编辑剪贴板图片…")) { app.editClipboard() }
-        Button(L("开始截图")) { app.still() }.disabled(!allowed).keyboardShortcut(.defaultAction)
+        Button(L("clipboard.edit")) { app.editClipboard() }
+        Button(L("capture.start")) { app.still() }.disabled(!allowed).keyboardShortcut(.defaultAction)
       }
     }.padding(26).frame(width: 570)
       .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -68,7 +68,7 @@ extension App {
     let w = welcome ?? NSWindow(contentRect: .zero, styleMask: [.titled,.closable],
                                 backing: .buffered, defer: false)
     w.isReleasedWhenClosed = false
-    w.title = L("SnipWeave · 使用指南")
+    w.title = L("welcome.title")
     w.contentView = view
     w.setContentSize(view.fittingSize)
     if welcome == nil { w.center() }
@@ -80,7 +80,7 @@ extension App {
     NSApp.activate(ignoringOtherApps: true)
     NSApp.orderFrontStandardAboutPanel(options: [
       .applicationName: "SnipWeave", .applicationVersion: appVersion,
-      .credits: NSAttributedString(string: L("本地截图与标注") + "\nH8848 Studio · MIT\nSmall tools. High standards.")
+      .credits: NSAttributedString(string: L("app.description") + "\n" + L("app.credits"))
     ])
   }
 }
@@ -112,7 +112,7 @@ enum ReleaseInfo {
 extension App {
   @objc func checkUpdates() {
     guard let repo = Bundle.main.object(forInfoDictionaryKey: "SnipWeaveRepository") as? String,
-      ReleaseInfo.valid(repo) else { alert(L("此版本尚未配置发布仓库，未联网。")); return }
+      ReleaseInfo.valid(repo) else { alert(L("update.notConfigured")); return }
     guard !checking else { return }
     checking = true
     Task { @MainActor in
@@ -121,14 +121,14 @@ extension App {
         let tag = try await ReleaseInfo.latest(repo)
         guard let remote = ReleaseInfo.version(tag), let local = ReleaseInfo.version(appVersion)
         else { throw URLError(.cannotParseResponse) }
-        guard local.lexicographicallyPrecedes(remote) else { alert(L("当前版本已是最新。")); return }
+        guard local.lexicographicallyPrecedes(remote) else { alert(L("update.current")); return }
         let a = NSAlert()
-        a.messageText = L("发现新版本：") + tag
-        a.addButton(withTitle: L("查看发布页"))
-        a.addButton(withTitle: L("取消"))
+        a.messageText = L("update.available") + tag
+        a.addButton(withTitle: L("update.view"))
+        a.addButton(withTitle: L("tool.cancel"))
         if a.runModal() == .alertFirstButtonReturn,
           let link = URL(string: "https://github.com/\(repo)/releases/latest") { NSWorkspace.shared.open(link) }
-      } catch { alert(L("无法读取正式版本，请检查网络或稍后再试。")) }
+      } catch { alert(L("update.unavailable")) }
     }
   }
 }

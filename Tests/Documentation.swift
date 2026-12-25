@@ -10,11 +10,11 @@ import AppKit
   window.contentView = view
   view.region = CGRect(x: 76, y: 76, width: 880, height: 436)
   view.marks = [
-    Mark(tool: "矩形", pts: [.init(x:315,y:135), .init(x:620,y:202)], color: .systemRed, width: 4),
-    Mark(tool: "箭头", pts: [.init(x:743,y:294), .init(x:622,y:202)], color: .systemRed, width: 5),
-    Mark(tool: "序号", pts: [.init(x:763,y:310)], color: .systemRed, text: "1", width: 4)
+    Mark(tool: "tool.rectangle", pts: [.init(x:315,y:135), .init(x:620,y:202)], color: .systemRed, width: 4),
+    Mark(tool: "tool.arrow", pts: [.init(x:743,y:294), .init(x:622,y:202)], color: .systemRed, width: 5),
+    Mark(tool: "tool.number", pts: [.init(x:763,y:310)], color: .systemRed, text: "1", width: 4)
   ]
-  view.tool = "箭头"
+  view.tool = "tool.arrow"
   view.toolbar()
   view.layoutSubtreeIfNeeded()
   let rep = view.bitmapImageRepForCachingDisplay(in: frame)!

@@ -24,7 +24,7 @@ jobs:
         run: bash Scripts/test.sh --core
       - name: Build, package and verify (no publishing)
         run: |
-          bash Scripts/package.sh
+          bash Scripts/package.sh --preview
           test "$(lipo -archs build/release/SnipWeave.app/Contents/MacOS/SnipWeave)" = arm64
           cd dist
-          shasum -a 256 -c SnipWeave-*-arm64.dmg.sha256
+          shasum -a 256 -c SnipWeave-*-arm64-preview.dmg.sha256

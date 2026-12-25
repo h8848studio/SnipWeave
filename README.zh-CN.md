@@ -2,7 +2,7 @@
 <h1 align="center">SnipWeave</h1>
 <p align="center"><strong>长截图多截了一段？往回滚就能裁掉。</strong><br>原生 Mac 截图工具 · 原地标注 · 双击复制 · 本地文字识别</p>
 
-<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.5"><strong>下载预览版 v0.9.5 与校验文件</strong></a> · <a href="README.md">English</a> · <a href="docs/Guide.zh-CN.md">使用指南</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.6"><strong>下载预览版 v0.9.6 与校验文件</strong></a> · <a href="README.md">English</a> · <a href="docs/Guide.zh-CN.md">使用指南</a> · <a href="LICENSE">MIT</a></p>
 
 ![手动向下滚动，预览从 420 增至 1380 像素；往回滚动，橙框表示裁剪至 1060 像素](docs/demos/scroll.gif)
 
@@ -17,7 +17,7 @@
 
 ## 快速开始
 
-**v0.9.5：连续标注时，工具栏不再反复闪烁。** 只有工具栏挡住选区、笔迹靠近时，它才会临时避让。长截图取帧失败会自动重试两次；如果仍然中断，可点「结束并编辑」保留已截内容。
+**v0.9.6（Build 30）：** 截图请求超时后，可以再次按快捷键；长截图会保留已拼接的部分。中英文界面改用统一语言包，录屏权限提示会区分首次授权和已开启却无法截图的情况。
 
 **长图 OCR** 会利用分块重叠区域补回漏行。框选后按字母 **O**，可以直接复制初步结果，也可以等 SnipWeave 检查漏行。最终结果与首次识别不同时，勾选「显示原始识别」即可对照。重要数字和网址请再与截图核对。
 
@@ -30,6 +30,17 @@ brew install --cask h8848studio/tap/snipweave
 ```
 
 已通过 Homebrew 安装？运行 `brew update && brew upgrade --cask snipweave`。
+
+**如果 macOS 阻止打开：** Homebrew 安装成功不代表系统已验证应用。这与录屏授权是两回事。请先核实安装来源和 SHA-256，再决定是否打开。不要关闭 Gatekeeper。
+
+### 从 v0.9.5 升级到 v0.9.6
+
+v0.9.5 公开安装包使用临时签名。v0.9.6 发布构建保持应用标识不变，改用固定的自签名证书，macOS 可能再次请求录屏权限。此签名不是 Apple Developer ID，应用也未经过 Apple 公证。
+
+1. 先保存需要保留的临时截图，再从菜单栏退出 SnipWeave。
+2. **DMG 安装：**用新版替换「应用程序」里的 SnipWeave，弹出磁盘映像。**Homebrew 安装：**使用上面的升级命令即可。两种方式选其一，不要删除偏好设置。
+3. 从「应用程序」打开 SnipWeave，按 **⇧⌘A** 或自定义快捷键测试。若系统提示授权，在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」中开启 SnipWeave，再退出并重新打开应用。
+4. 若开关已开启仍无法截图，请退出所有 SnipWeave 副本。在上述录制设置中，**只选中 SnipWeave**，点 **−** 移除授权条目，再点 **+** 添加「应用程序 → SnipWeave.app」。开启权限，重新打开应用并测试。仅关闭再打开开关可能无效，仍无法截图时再考虑重启 Mac。
 
 也可安装 Xcode 后在仓库根目录构建：
 
@@ -76,12 +87,12 @@ open build/release/SnipWeave.app
 ```sh
 bash Scripts/test.sh --core   # 合成图拼接测试
 bash Scripts/test.sh          # 完整测试，需要图形登录会话
-bash Scripts/package.sh       # 生成 DMG 和 SHA-256 校验文件到 dist/
+bash Scripts/package.sh --preview       # 生成 DMG 和 SHA-256 校验文件到 dist/
 ```
 
 测试和发布均仅构建 ARM64 版本，不支持 Intel Mac。
 
-默认使用临时签名，不是 Developer ID 签名，未经过 Apple 公证。重新构建后可能需要再次授权。可以通过环境变量 `SNIPWEAVE_SIGN_IDENTITY` 指定已有的本机签名身份。打包脚本不会公证、上传或发布文件。替换已有安装前请先备份。
+正式打包（不带 `--preview`）要求 `SNIPWEAVE_SIGN_IDENTITY` 与指定的证书指纹一致。预览包单独命名为 `-preview.dmg`，默认使用临时签名，不是 Developer ID 签名，未经过 Apple 公证。重新构建后可能需要再次授权。可以通过环境变量 `SNIPWEAVE_SIGN_IDENTITY` 指定已有的本机签名身份。打包脚本不会公证、上传或发布文件。替换已有安装前请先备份。
 
 [参与开发](CONTRIBUTING.md) · [版本记录](CHANGELOG.md) · [MIT 开源协议](LICENSE)
 

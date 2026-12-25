@@ -1,9 +1,13 @@
 import AppKit
+import ScreenCaptureKit
 import CoreGraphics
 import CoreImage
 import Foundation
 
 func testJoin() {
+  precondition(captureAccessDenied(NSError(domain: SCStreamErrorDomain, code: -3801)))
+  precondition(!captureAccessDenied(NSError(domain: NSURLErrorDomain, code: -3801)))
+  precondition(!captureAccessDenied(NSError(domain: SCStreamErrorDomain, code: -3802)))
   // The only observation of each seam row came from the opposite crop.
   func row(_ text: String, _ y: CGFloat) -> Recognition.Line {
     .init(text: text, box: CGRect(x: 10, y: y - 10, width: 120, height: 20))
@@ -43,7 +47,7 @@ func testJoin() {
   precondition(Rows(j.finish()!).data == Rows(im).data)
   for size in [CGSize(width: 239, height: 600), CGSize(width: 240, height: 599)] {
     let message = j.add(im.cropping(to: CGRect(origin: .zero, size: size))!)
-    precondition(message.contains("未匹配") && Rows(j.finish()!).data == Rows(im).data)
+    precondition(message == .noMatch && Rows(j.finish()!).data == Rows(im).data)
   }
   for n in [537, 310, 310, 265, 300, 1, 0, 175, 409, 600, 240, 0] {
     let msg = j.add(part(n))
@@ -109,7 +113,7 @@ func testJoin() {
   var tall = Join(slice(0))
   for n in [345, 762, 1511, 1974, 2551, 3389, 4066, 4900, 5600, 4901, 4150, 4861, 5600] {
     let message = tall.add(slice(n))
-    precondition(tall.offset == n, message)
+    precondition(tall.offset == n, message.localized)
     let tiny = tall.thumbnail()!
     precondition(tiny.width <= 320 && tiny.height <= 1600)
   }
@@ -190,7 +194,7 @@ func testRender() {
   }
   let savedRegion = v.region
   let center = CGPoint(x: 240, y: 180)
-  for tool in ["画笔", "箭头", "马赛克", "矩形"] {
+  for tool in ["tool.pen", "tool.arrow", "tool.pixelate", "tool.rectangle"] {
     v.tool = tool
     gesture(.leftMouseDown, center, hidden: false)
     gesture(.leftMouseDragged, CGPoint(x: 240, y: 298), hidden: false)
@@ -198,7 +202,7 @@ func testRender() {
   }
   v.region = v.bounds
   v.toolbar()
-  v.tool = "画笔"
+  v.tool = "tool.pen"
   let edge = v.bar.frame.minY
   gesture(.leftMouseDown, center, hidden: false)
   gesture(.leftMouseDragged, CGPoint(x: 240, y: edge - 8), hidden: true)
@@ -218,7 +222,7 @@ func testRender() {
   let data = Rows(original).data
   precondition(data[0] == 255 && data[310 * 64] == 0)
   v.marks = [
-    Mark(tool: "矩形", pts: [CGPoint(x: 50, y: 120), CGPoint(x: 230, y: 150)], color: .black)
+    Mark(tool: "tool.rectangle", pts: [CGPoint(x: 50, y: 120), CGPoint(x: 230, y: 150)], color: .black)
   ]
   let out = Rows(v.render()!).data
   precondition(out[40 * 64 + 10] < 100)
@@ -230,7 +234,7 @@ func testRender() {
   host.layoutSubtreeIfNeeded()
   let doc = host.canvas
   precondition(host.viewport.frame == NSRect(x: 50, y: 75, width: 800, height: 200))
-  precondition(doc.tool == "矩形")
+  precondition(doc.tool == "tool.rectangle")
   func drag(_ a: CGPoint, _ b: CGPoint, drawing: Bool = true) {
     for (kind, p) in [
       (NSEvent.EventType.leftMouseDown, a), (.leftMouseDragged, b), (.leftMouseUp, b),
@@ -259,12 +263,12 @@ func testRender() {
   doc.color = .white
   drag(CGPoint(x: 10, y: 450), CGPoint(x: 400, y: 475))
   let buttons = doc.bar.arrangedSubviews.compactMap { $0 as? NSButton }
-  let arrow = buttons.first { $0.identifier?.rawValue == "箭头" }!
+  let arrow = buttons.first { $0.identifier?.rawValue == "tool.arrow" }!
   precondition(host.hitTest(arrow.convert(CGPoint(x: 16, y: 15), to: nil)) === arrow)
   arrow.performClick(nil)
-  precondition(doc.tool == "箭头")
+  precondition(doc.tool == "tool.arrow")
   drag(CGPoint(x: 60, y: 350), CGPoint(x: 200, y: 385))
-  buttons.first { $0.identifier?.rawValue == "撤销" }!.performClick(nil)
+  buttons.first { $0.identifier?.rawValue == "tool.undo" }!.performClick(nil)
   precondition(doc.marks.count == 2)
   let full = doc.render()!
   precondition(full.width == 1600 && full.height == 1000)
@@ -275,24 +279,24 @@ func testRender() {
     precondition(b.isEnabled)
     doc.action(b)
   }
-  click("选择")
+  click("tool.select")
   drag(CGPoint(x: 80, y: 460), CGPoint(x: 100, y: 450), drawing: false)
   precondition(doc.selected == 1 && doc.marks[1].pts[0] == CGPoint(x: 30, y: 440))
   drag(CGPoint(x: 420, y: 465), CGPoint(x: 460, y: 480), drawing: false)
   precondition(doc.marks[1].frame.maxX == 460)
-  click("删除")
+  click("tool.delete")
   precondition(doc.marks.count == 1)
-  click("撤销")
+  click("tool.undo")
   precondition(doc.marks.count == 2)
-  click("重做")
+  click("tool.redo")
   precondition(doc.marks.count == 1)
-  click("序号")
+  click("tool.number")
   drag(CGPoint(x: 110, y: 375), CGPoint(x: 110, y: 375), drawing: false)
   precondition(doc.marks.last?.text == "1")
-  click("荧光笔")
+  click("tool.highlight")
   drag(CGPoint(x: 200, y: 375), CGPoint(x: 300, y: 375))
-  precondition(doc.marks.last?.tool == "荧光笔")
-  click("颜色与粗细")
+  precondition(doc.marks.last?.tool == "tool.highlight")
+  click("tool.style")
   host.layoutSubtreeIfNeeded()
   precondition(doc.palette.superview === host && host.bounds.contains(doc.palette.frame))
   precondition(doc.render()?.height == 1000)
@@ -301,7 +305,7 @@ func testRender() {
     host.cacheDisplay(in: host.bounds, to: rep)
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
   }
-  click("选择")
+  click("tool.select")
   doc.selectObject(CGPoint(x: 110, y: 375), clicks: 1)
   precondition(doc.selected == 1)
   doc.beginText(CGPoint(x: 185, y: 415))
@@ -311,7 +315,7 @@ func testRender() {
   doc.input?.stringValue = "编辑"
   doc.commit()
   precondition(doc.marks.last?.text == "编辑")
-  click("撤销")
+  click("tool.undo")
   precondition(doc.marks.last?.text == "SnipWeave")
   print("Render PASS · long image, fixed toolbar and full export")
 }
@@ -412,7 +416,7 @@ func testRender() {
   let sample = CGPoint(x: 290, y: 650)
   precondition(hexColor(v.sampledColor(at: sample)!) == "#FFFFFF")
   v.marks = [
-    Mark(tool: "放大镜", pts: [CGPoint(x: 180, y: 580), CGPoint(x: 320, y: 720)], color: .blue)
+    Mark(tool: "tool.magnifier", pts: [CGPoint(x: 180, y: 580), CGPoint(x: 320, y: 720)], color: .blue)
   ]
   func pixel() -> String {
     let out = v.render()!
@@ -422,7 +426,7 @@ func testRender() {
   print("magnified", pixel())
   precondition(pixel() == "#FF0000")
   v.marks.insert(
-    Mark(tool: "马赛克", pts: [CGPoint(x: 263, y: 640), CGPoint(x: 279, y: 660)], color: .black), at: 0
+    Mark(tool: "tool.pixelate", pts: [CGPoint(x: 263, y: 640), CGPoint(x: 279, y: 660)], color: .black), at: 0
   )
   precondition(pixel() == "#000000")
   print("Color and magnifier PASS")

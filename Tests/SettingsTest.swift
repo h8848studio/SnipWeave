@@ -17,16 +17,39 @@ import SwiftUI
   precondition(!Chord(key: 1, mods: 0).valid)
   precondition(Chord(key: 122, mods: 0).valid)
   precondition(app.applyKeys([Chord.standard[0], Chord.standard[0]]) != nil)
+  precondition(Set(Canvas.toolNames).isSubset(of: Set(LegacyTools.mapping.values)))
+  testLocalization()
   let configured = Canvas.ordered(
-    ["背景", "矩形", "矩形", "不存在"], hidden: ["长截图", "画笔"], stitched: false)
+    LegacyTools.normalized(["背景", "tool.rectangle", "矩形", "不存在"]),
+    hidden: LegacyTools.normalized(["长截图", "画笔"]), stitched: false)
   precondition(
-    configured.prefix(2) == ["背景", "矩形"] && !configured.contains("画笔")
-      && !configured.contains("长截图"))
-  precondition(configured.suffix(2) == ["取消", "复制"])
-  precondition(Canvas.toolNames.allSatisfy { UILanguage.translations[$0] != nil })
-  precondition(Backdrop.names.allSatisfy { UILanguage.translations[$0] != nil })
+    configured.prefix(2) == ["tool.background", "tool.rectangle"] && !configured.contains("tool.pen")
+      && !configured.contains("tool.scroll"))
+  precondition(configured.suffix(2) == ["tool.cancel", "tool.copy"])
+  precondition(Canvas.toolNames.allSatisfy { L($0) != $0 })
+  precondition(Backdrop.names.allSatisfy { L($0) != $0 })
   if let lang = UserDefaults.standard.string(forKey: UILanguage.key), ["en", "zh-Hans"].contains(lang) {
-    precondition(L("偏好设置…") == (lang == "en" ? "Settings…" : "偏好设置…"))
+    let url = Bundle.main.resourceURL!.appendingPathComponent("\(lang).lproj/ScreenRecording.strings")
+    let entries = (try! NSString(contentsOf: url, encoding: String.Encoding.utf8.rawValue)).propertyListFromStringsFileFormat() as! [String: String]
+    precondition(Set(entries.keys) == Set(RecordingCopy.allCases.map { $0.rawValue }))
+    for key in RecordingCopy.allCases {
+      precondition(!key.text.isEmpty && key.text == entries[key.rawValue])
+    }
+    let dialog = App.captureAccessAlert()
+    let english = lang == "en"
+    let steps = dialog.informativeText.components(separatedBy: "\n\n")
+    precondition(steps.count == 3)
+    precondition(dialog.messageText == (english ? "Screen Recording Access Required" : "截图需要屏幕录制权限"))
+    precondition(steps[0].contains(english ? "Privacy & Security" : "隐私与安全性"))
+    precondition(steps[1].contains(english ? "Applications" : "应用程序"))
+    precondition(steps[1].contains("−") && steps[1].contains("+"))
+    precondition(steps[2].contains(english ? "temporary history" : "临时截图历史"))
+    precondition(dialog.buttons.map { $0.title } == (english
+      ? ["System Settings…", "Restart SnipWeave", "Cancel"] : ["系统设置…", "重启 SnipWeave", "取消"]))
+    precondition(dialog.buttons.last?.keyEquivalent == "\u{1b}")
+    dialog.layout()
+    print("PASS capture access alert", lang, dialog.window.frame.size)
+    precondition(L("menu.settings") == (lang == "en" ? "Settings…" : "偏好设置…"))
   }
   let source = PreferencesView.sample
   precondition(Backdrop().draw(source) === source)

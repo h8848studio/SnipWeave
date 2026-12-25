@@ -70,10 +70,10 @@ struct ExportSettings: View {
       GroupBox {
         VStack(alignment: .leading, spacing: 12) {
           HStack {
-            Label(folder.isEmpty ? L("上次保存的位置") : NSString(string: folder).abbreviatingWithTildeInPath,
+            Label(folder.isEmpty ? L("export.lastFolder") : NSString(string: folder).abbreviatingWithTildeInPath,
                   systemImage: "folder").lineLimit(1).truncationMode(.middle).help(folder)
             Spacer()
-            Button(L("选择目录…")) {
+            Button(L("export.chooseFolder")) {
               let p = NSOpenPanel()
               p.canChooseDirectories = true
               p.canChooseFiles = false
@@ -82,27 +82,27 @@ struct ExportSettings: View {
             }
           }
           Divider()
-          TextField(L("文件名模板"), text: $pattern)
+          TextField(L("export.template"), text: $pattern)
           Text("{date}   {time}   {width}   {height}").font(.system(.caption, design: .monospaced))
           Text(FileNaming.name(pattern, width: 1280, height: 800) + "." + format.ext)
             .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
         }.padding(10)
       }
-      Picker(L("文件格式"), selection: $format) {
+      Picker(L("export.format"), selection: $format) {
         ForEach(OutputFormat.allCases, id: \.self) { f in Text(f.rawValue).tag(f) }
       }.pickerStyle(.segmented)
       if format == .jpeg {
         HStack {
-          Text(L("画质"))
+          Text(L("export.quality"))
           Slider(value: $quality, in: 0.1...1, step: 0.05)
           Text("\(Int((quality*100).rounded()))%").monospacedDigit()
         }
-        Text(L("JPEG 会将透明区域转为白色。")).font(.caption)
+        Text(L("export.jpegHint")).font(.caption)
       } else if format == .webp {
-        Text(L("无损 WebP 单边最多 16384 像素，超限时可改存 PNG。")).font(.caption)
+        Text(L("export.webpHint")).font(.caption)
       }
-      Text(L("保存前可确认文件名和位置。复制始终使用 PNG。")).foregroundStyle(.secondary)
-      Button(L("恢复默认")) {
+      Text(L("export.confirmHint")).foregroundStyle(.secondary)
+      Button(L("settings.reset")) {
         folder = ""; pattern = FileNaming.standard; quality = 0.9; format = .png
       }
     }
@@ -111,17 +111,17 @@ struct ExportSettings: View {
 
 func exportImage(_ image: CGImage, save: Bool = false) {
   guard save else {
-    guard let png = OutputFormat.png.encode(image) else { alert(L("图像转换失败")); return }
-    if LocalClipboard.putPNG(png) { app.record(image, png) } else { alert(L("无法写入剪贴板")) }
+    guard let png = OutputFormat.png.encode(image) else { alert(L("export.failed")); return }
+    if LocalClipboard.putPNG(png) { app.record(image, png) } else { alert(L("clipboard.writeFailed")) }
     return
   }
   let pref = UserDefaults.standard
   var format = OutputFormat(rawValue: pref.string(forKey: "saveFormat") ?? "") ?? .png
   if format == .webp && max(image.width, image.height) > 16384 {
     let a = NSAlert()
-    a.messageText = L("图片超出 WebP 尺寸限制。改存 PNG？")
+    a.messageText = L("export.webpLimit")
     a.addButton(withTitle: "PNG")
-    a.addButton(withTitle: L("取消"))
+    a.addButton(withTitle: L("tool.cancel"))
     guard a.runModal() == .alertFirstButtonReturn else { return }
     format = .png
   }
@@ -139,7 +139,7 @@ func exportImage(_ image: CGImage, save: Bool = false) {
   let quality = pref.object(forKey: "jpegQuality") as? Double ?? 0.9
   let chosen = format
   let history = app.shelf.limit > 0
-  let token = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Export image")
+  let token = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: L("export.title"))
   app.pendingExports += 1
   exportQueue.async {
     defer {

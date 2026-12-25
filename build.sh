@@ -15,6 +15,11 @@ cache="$PWD/build/cache"
 swift -module-cache-path "$cache" Scripts/Icon.swift "$work/SnipWeave.iconset"
 iconutil -c icns "$work/SnipWeave.iconset" -o "$bundle/Contents/Resources/SnipWeaveBlue.icns"
 cp Resources/Info.plist "$bundle/Contents/"
+for table in {en,zh-Hans}.lproj/{Localizable,ScreenRecording}.strings OCRRules.plist LegacyTools.plist; do
+  plutil -lint "Resources/$table"
+  mkdir -p "$bundle/Contents/Resources/$(dirname "$table")"
+  cp "Resources/$table" "$bundle/Contents/Resources/$table"
+done
 plutil -lint "$bundle/Contents/Info.plist"
 binary="$bundle/Contents/MacOS/SnipWeave"
 swiftc -swift-version 5 -target arm64-apple-macos14.0 -module-cache-path "$cache" \

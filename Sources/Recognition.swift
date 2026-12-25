@@ -25,7 +25,7 @@ enum Recognition {
       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
     c.setFillColor(gray: 1, alpha: 1)
     c.fill(CGRect(x: 0, y: 0, width: 360, height: 88))
-    let sample = NSAttributedString(string: "SnipWeave 文字", attributes: [
+    let sample = NSAttributedString(string: OCRRules.current.warmUp, attributes: [
       .font: CTFontCreateWithName("Helvetica" as CFString, 36, nil),
       .foregroundColor: CGColor(gray: 0, alpha: 1)
     ])
@@ -102,13 +102,9 @@ enum Recognition {
   // Never normalize QR payloads. Restrict guesses to prose and standalone versions.
   static func corrected(_ input: String) -> String {
     var s = input
-    func replace(_ pattern: String, _ replacement: String) {
-      s = s.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
+    for rule in OCRRules.current.replacements {
+      s = s.replacingOccurrences(of: rule.pattern, with: rule.replacement, options: .regularExpression)
     }
-    replace(#"(^|[\s（(：:，、])[vV]O(?=\.\d+\.\d+(?:$|[\s。，、）),]))"#, "$1v0")
-    replace(#"(?i)(^|[\s（(，、])macos(?=\s+[\p{Han}\d]|[，。）])"#, "$1macOS")
-    replace(#"((?:按下?|快捷键[：:]?)\s*)(?:[389$g]|%6?)(?=\s*\+\s*(?:(?:Shift|Option|Control)\s*\+\s*)?[A-Z](?:\s|[\p{Han}，。]|$))"#, "$1⌘")
-    replace(#"(^|\s)(联系|电子)邮\p{Han}?(?=[：:]\s*[\w.+-]+@[\w.-]+\.\w+)"#, "$1$2邮箱")
     return s
   }
 
@@ -121,7 +117,7 @@ enum Recognition {
     let prefix = first.commonPrefix(with: second)
     guard !prefix.isEmpty, prefix.count < first.count else { return first }
     let tail = second.dropFirst(prefix.count)
-    guard let c = tail.first, "的了是在和与".contains(c),
+    guard let c = tail.first, OCRRules.current.particles.contains(c),
           tail.dropFirst() == first.dropFirst(prefix.count),
           prefix.unicodeScalars.last?.properties.isIdeographic == true else { return first }
     return second
@@ -140,7 +136,7 @@ enum Recognition {
       for c in first {
         if !c.isWhitespace {
           if rest.first != c {
-            guard let extra = rest.first, "的了是在和与".contains(extra),
+            guard let extra = rest.first, OCRRules.current.particles.contains(extra),
                   out.last?.isHan == true else { return first }
             out.append(rest.removeFirst())
           }
@@ -443,7 +439,7 @@ final class LocalTextView: NSTextView {
 final class ResultOverlay: NSView {
   weak var canvas: Canvas?
   let output = LocalTextView()
-  let title = NSTextField(labelWithString: L("正在本机识别…"))
+  let title = NSTextField(labelWithString: L("scan.started"))
   let copyButton = NSButton()
   let rawButton = NSButton()
   private var variants = (text: "", raw: "")
@@ -462,15 +458,14 @@ final class ResultOverlay: NSView {
     guard !finished else { return }
     switch progress {
     case let .scanning(index, total):
-      title.stringValue = UILanguage.english ? "Reading text…" : "正在识别文字…"
+      title.stringValue = L("scan.reading")
       if total > 1 { title.stringValue += "  (\(index)/\(total))" }
     case let .preview(text):
       guard !text.isEmpty else { return }
       hasPreview = true
       fallback?.cancel()
       show(text, qr: false)
-      title.stringValue = UILanguage.english
-        ? "Preview · Checking for missing lines…" : "初步结果 · 正在检查漏行…"
+      title.stringValue = L("scan.checking")
       deadline?.cancel()
       deadline = Task { [weak self] in
         do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
@@ -490,13 +485,12 @@ final class ResultOverlay: NSView {
     guard !finished else { return }
     stopScanning()
     if hasPreview && text.isEmpty {
-      title.stringValue = UILanguage.english
-        ? "Preview · Additional check incomplete" : "已保留初步结果 · 补扫未完成"
+      title.stringValue = L("scan.incomplete")
       return
     }
     if error == NSURLErrorTimedOut {
-      title.stringValue = UILanguage.english ? "Scan timed out" : "识别超时"
-      output.string = UILanguage.english ? "Try a smaller selection." : "请缩小选区后重试。"
+      title.stringValue = L("scan.timeout")
+      output.string = L("scan.smaller")
       return
     }
     show(text, qr: qr, errorCode: error, raw: raw)
@@ -519,7 +513,7 @@ final class ResultOverlay: NSView {
       dismiss()
       app.cancel()
     } else {
-      title.stringValue = L("无法写入剪贴板")
+      title.stringValue = L("clipboard.writeFailed")
     }
   }
   init(host: NSView, canvas: Canvas, image: CGImage, qr: Bool) {
@@ -561,17 +555,17 @@ final class ResultOverlay: NSView {
     output.font = .systemFont(ofSize: 15)
     sc.documentView = output
     panel.addSubview(sc)
-    let back = NSButton(title: L("返回编辑"), target: self, action: #selector(dismiss))
+    let back = NSButton(title: L("scan.edit"), target: self, action: #selector(dismiss))
     back.frame = NSRect(x: 12, y: 14, width: 100, height: 34)
     panel.addSubview(back)
     rawButton.setButtonType(.switch)
-    rawButton.title = UILanguage.english ? "Show original" : "显示原始识别"
+    rawButton.title = L("scan.original")
     rawButton.frame = NSRect(x: w - 147, y: h - 42, width: 137, height: 24)
     rawButton.target = self
     rawButton.action = #selector(toggleRaw)
     rawButton.isHidden = true
     panel.addSubview(rawButton)
-    copyButton.title = L("复制全部并退出")
+    copyButton.title = L("scan.copyExit")
     copyButton.target = self
     copyButton.action = #selector(copyAll)
     copyButton.bezelStyle = .rounded
@@ -622,21 +616,19 @@ final class ResultOverlay: NSView {
     rawButton.state = .off
     rawButton.isHidden = qr || variants.raw == text
     title.frame.size.width = (title.superview?.bounds.width ?? 560) - (rawButton.isHidden ? 40 : 170)
-    let kind = qr ? L("二维码") : L("文字")
-    title.stringValue =
-      errorCode != nil ? L("识别失败，请缩小选区后重试") : (UILanguage.english
-        ? (text.isEmpty ? "No " + kind.lowercased() + " found. Adjust the selection." : kind + " · On-device only")
-        : (text.isEmpty ? "未识别到" + kind + "，请调整选区" : kind + "识别 · 仅在本机处理"))
+    if errorCode != nil {
+      title.stringValue = L("scan.failed")
+    } else if text.isEmpty {
+      title.stringValue = L(qr ? "scan.noQR" : "scan.noText")
+    } else {
+      title.stringValue = L(qr ? "scan.qrTitle" : "scan.textTitle")
+    }
     // Preserve selection and scroll position when the draft was already complete.
     if hasPreview && errorCode == nil && !text.isEmpty && output.string == text { return }
     if let errorCode {
-      output.string = UILanguage.english
-        ? "On-device scan failed (code \(errorCode)). Try selecting just one line."
-        : "本机识别出错（代码 \(errorCode)）。请尝试单独框选一行。"
+      output.string = LF("scan.errorCode", errorCode)
     } else if text.isEmpty && !qr {
-      output.string = UILanguage.english
-        ? "Zoom in on the text and include a little space around it."
-        : "请放大原文，框选时在文字四周留一点空白。"
+      output.string = L("scan.zoomHint")
     } else {
       output.string = text
     }
@@ -645,4 +637,13 @@ final class ResultOverlay: NSView {
     output.scrollToBeginningOfDocument(nil)
   }
   required init?(coder: NSCoder) { fatalError() }
+}
+
+
+private struct OCRRules: Decodable {
+  struct Replacement: Decodable { let pattern, replacement: String }
+  let warmUp, particles: String
+  let replacements: [Replacement]
+  // OCR input may be bilingual regardless of the interface language.
+  static let current: OCRRules = resourcePlist("OCRRules")
 }

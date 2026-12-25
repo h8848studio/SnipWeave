@@ -1,7 +1,13 @@
 import AppKit
 import Carbon
+import OSLog
 import ScreenCaptureKit
 import ServiceManagement
+
+func captureAccessDenied(_ error: Error) -> Bool {
+  let e = error as NSError
+  return e.domain == SCStreamErrorDomain && e.code == SCStreamError.Code.userDeclined.rawValue
+}
 
 func alert(_ msg: String) {
   let a = NSAlert()
@@ -12,7 +18,7 @@ class Surface: NSWindow { override var canBecomeKey: Bool { true } }
 class App: NSObject, NSApplicationDelegate {
   var item: NSStatusItem!
   var shelf = CaptureShelf()
-  lazy var shelfMenu = NSMenu(title: L("截图历史"))
+  lazy var shelfMenu = NSMenu(title: L("history.title"))
   var window: Surface?
   var panel: NSPanel?
   var border: NSPanel?
@@ -49,6 +55,42 @@ class App: NSObject, NSApplicationDelegate {
   var screen: NSScreen!
   var scale: CGFloat = 1
   var busy = false
+  private let captureLog = Logger(subsystem: "studio.h8848.snipweave", category: "Capture")
+  private var startup: Task<Void, Never>?
+  private var deadline: DispatchWorkItem?
+  private var deadlineID = 0
+
+  // Independent of the capture task: ScreenCaptureKit may never resume an await,
+  // and a structured timeout would still wait for non-cooperative child tasks.
+  func stopDeadline() {
+    deadlineID += 1
+    deadline?.cancel()
+    deadline = nil
+  }
+  func armDeadline(scroll: Bool, seconds: Double = 5) {
+    stopDeadline()
+    let id = deadlineID, generation = token
+    let work = DispatchWorkItem { [weak self] in
+      guard let self, self.deadlineID == id, self.token == generation else { return }
+      if scroll {
+        guard self.panel != nil else { return }
+      } else {
+        guard self.busy, self.window == nil, self.panel == nil else { return }
+      }
+      self.captureLog.error("Capture timeout; scroll=\(scroll), generation=\(generation)")
+      self.displayFilters.removeAll()
+      if scroll && self.join != nil {
+        self.stopDeadline()
+        self.token += 1
+        self.pauseScroll()
+      } else {
+        self.cancel()
+        NSSound.beep()
+      }
+    }
+    deadline = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+  }
   var join: Join?
   var token = 0
   var status: NSTextField!
@@ -75,6 +117,19 @@ class App: NSObject, NSApplicationDelegate {
           eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
       ], nil, nil)
     refresh()
+    if CommandLine.arguments.contains("--check-screen-access") {
+      let allowed = CGPreflightScreenCaptureAccess()
+      captureLog.notice("Screen capture preflight allowed=\(allowed, privacy: .public); registered shortcuts=\(self.keys.count, privacy: .public)")
+      Task { @MainActor in
+        do {
+          let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+          self.captureLog.notice("ScreenCaptureKit discovery succeeded; displays=\(content.displays.count, privacy: .public)")
+        } catch {
+          let failure = error as NSError
+          self.captureLog.error("ScreenCaptureKit discovery failed: \(failure.domain, privacy: .public) \(failure.code, privacy: .public)")
+        }
+      }
+    }
     Task.detached(priority: .utility) { await Recognition.warmUp() }
     if !UserDefaults.standard.bool(forKey: "welcomed") {
       UserDefaults.standard.set(true, forKey: "welcomed")
@@ -82,7 +137,7 @@ class App: NSObject, NSApplicationDelegate {
     }
   }
   func refreshLanguage() {
-    shelfMenu.title = L("截图历史")
+    shelfMenu.title = L("history.title")
     refresh()
     for case let pin as FloatingShot in pins { pin.refreshLanguage() }
     if welcome?.isVisible == true {
@@ -100,29 +155,32 @@ class App: NSObject, NSApplicationDelegate {
       l.target = self
     }
     for (idx, chord) in Chord.stored.enumerated() {
-      let title = idx == 0 ? L("区域截图") : L("滚动长截图")
+      let title = idx == 0 ? L("capture.area") : L("capture.scrolling")
       let ok = register(chord, idx)
-      if !ok { conflicts.insert(idx) }
+      if !ok {
+        conflicts.insert(idx)
+        captureLog.error("Shortcut registration failed: slot=\(idx)")
+      }
       line(
-        title + "     " + chord.label + (ok ? "" : L("（未注册）")),
+        title + "     " + chord.label + (ok ? "" : L("shortcut.inactive")),
         idx == 0 ? #selector(still) : #selector(longShot))
     }
     m.addItem(.separator())
-    line(L("编辑剪贴板图片…"), #selector(editClipboard))
-    line(L("屏幕取色 · 复制 HEX"), #selector(pickScreen))
+    line(L("clipboard.edit"), #selector(editClipboard))
+    line(L("menu.pickColor"), #selector(pickScreen))
     setupShelf(m)
     m.addItem(.separator())
-    line(L("偏好设置…"), #selector(showPreferences))
+    line(L("menu.settings"), #selector(showPreferences))
     m.items.last?.keyEquivalent = ","
-    line(L("使用指南"), #selector(guide))
-    line(L("重新注册快捷键"), #selector(refresh))
-    line(L("屏幕录制权限…"), #selector(privacy))
-    line(L("登录时启动"), #selector(login))
+    line(L("menu.guide"), #selector(guide))
+    line(L("menu.shortcuts"), #selector(refresh))
+    line(RecordingCopy.menu.text, #selector(privacy))
+    line(L("menu.login"), #selector(login))
     m.items.last?.state = SMAppService.mainApp.status == .enabled ? .on : .off
     m.addItem(.separator())
-    line(L("关于 SnipWeave"), #selector(about))
-    line(L("检查更新…"), #selector(checkUpdates))
-    line(L("退出 SnipWeave"), #selector(quitApp))
+    line(L("app.about"), #selector(about))
+    line(L("update.check"), #selector(checkUpdates))
+    line(L("menu.quit"), #selector(quitApp))
     item.menu = m
     NSLog("SnipWeave: %@ / %@", m.items[0].title, m.items[1].title)
   }
@@ -147,10 +205,54 @@ class App: NSObject, NSApplicationDelegate {
     } catch { alert(error.localizedDescription) }
     refresh()
   }
+  private var requestedAccess = false
+  private var showingRecovery = false
+
   @objc func privacy() {
-    if !CGPreflightScreenCaptureAccess() { _ = CGRequestScreenCaptureAccess() }
+    if !CGPreflightScreenCaptureAccess() && !requestedAccess {
+      requestedAccess = true
+      if CGRequestScreenCaptureAccess() { return }
+    }
+    openRecordingSettings()
+  }
+  private func openRecordingSettings() {
     NSWorkspace.shared.open(
       URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+  }
+  static func captureAccessAlert() -> NSAlert {
+    let dialog = NSAlert()
+    dialog.messageText = RecordingCopy.title.text
+    dialog.informativeText = [
+      RecordingCopy.enable.text,
+      RecordingCopy.repair.text,
+      RecordingCopy.historyWarning.text
+    ].joined(separator: "\n\n")
+    dialog.addButton(withTitle: RecordingCopy.settings.text)
+    dialog.addButton(withTitle: RecordingCopy.restart.text)
+    dialog.addButton(withTitle: RecordingCopy.cancel.text).keyEquivalent = "\u{1b}"
+    return dialog
+  }
+  private func recoverCaptureAccess() {
+    guard !showingRecovery else { return }
+    showingRecovery = true
+    defer { showingRecovery = false }
+    NSApp.activate(ignoringOtherApps: true)
+    let dialog = Self.captureAccessAlert()
+    switch dialog.runModal() {
+    case .alertFirstButtonReturn: openRecordingSettings()
+    case .alertSecondButtonReturn:
+      guard pendingExports == 0, window == nil, panel == nil else {
+        alert(RecordingCopy.finishExport.text)
+        return
+      }
+      // Wait for the current process to release its global shortcuts before launching.
+      let helper = Process()
+      helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+      helper.arguments = ["-c", #"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open "$2""#,
+                          "restart", String(getpid()), Bundle.main.bundlePath]
+      do { try helper.run(); quitApp() } catch { alert(error.localizedDescription) }
+    default: break
+    }
   }
   @objc func still() { begin(false, dismissMenu: true) }
   @objc func longShot() { begin(true, dismissMenu: true) }
@@ -214,18 +316,30 @@ class App: NSObject, NSApplicationDelegate {
   }
 
   func begin(_ long: Bool, dismissMenu: Bool = false) {
-    guard !busy, window == nil, panel == nil else { return }
-    guard CGPreflightScreenCaptureAccess() else {
-      privacy()
+    // Recover an abandoned pre-selection overlay, never discard an editor.
+    if !candidates.isEmpty && candidates.allSatisfy({ !$0.surface.isVisible }) { cancel() }
+    guard !busy, !showingRecovery, window == nil, panel == nil else {
+      captureLog.notice("Blocked: busy=\(self.busy), window=\(self.window != nil), panel=\(self.panel != nil), recovery=\(self.showingRecovery)")
       return
     }
+    // ScreenCaptureKit enforces permission on discovery and capture. The
+    // CoreGraphics preflight is diagnostic only, not a reason to skip discovery.
     preferences?.orderOut(nil)
     welcome?.orderOut(nil)
     busy = true
     previous = NSWorkspace.shared.frontmostApplication
+    token += 1
     let generation = token
-    Task { @MainActor in
-      defer { if generation == token { busy = false } }
+    armDeadline(scroll: false)
+    startup = Task { @MainActor in
+      guard generation == token else { return }
+      defer {
+        if generation == token {
+          stopDeadline()
+          startup = nil
+          busy = false
+        }
+      }
       do {
         // Only menu actions need time for the system menu to disappear.
         if dismissMenu {
@@ -270,6 +384,7 @@ class App: NSObject, NSApplicationDelegate {
           }
           // Build hidden windows while ScreenCaptureKit renders; keep them off screen.
           await Task.yield()
+          try Task.checkCancellation()
           for (s, _, _, _, _) in plans {
             let w = Surface(contentRect: s.frame, styleMask: .borderless, backing: .buffered, defer: false)
             w.level = .screenSaver
@@ -279,7 +394,7 @@ class App: NSObject, NSApplicationDelegate {
             surfaces.append(w)
           }
           // A failed window lookup must not discard successful area snapshots.
-          if !long, let current = try? await discovery.value {
+          if !long, let current = try? await discovery.value, generation == token {
             targets = visibleWindowRects(allowed: Set(current.windows.map { $0.windowID }))
           }
           var results = [Int: CGImage]()
@@ -299,17 +414,25 @@ class App: NSObject, NSApplicationDelegate {
           w.contentView = v
           choices.append(Candidate(surface: w, display: s, source: f))
         }
+        stopDeadline()
         guard !choices.isEmpty else {
           previous = nil
-          alert(L("未找到当前显示器"))
+          alert(L("capture.noDisplay"))
           return
         }
+        captureLog.notice("Capture ready; displays=\(choices.count, privacy: .public)")
         stage(choices, pointer: NSEvent.mouseLocation)
       } catch {
         guard generation == token else { return }
+        stopDeadline()
+        captureLog.error("Capture failed: domain=\((error as NSError).domain, privacy: .public) code=\((error as NSError).code, privacy: .public)")
         displayFilters.removeAll()
         previous = nil
-        alert((UILanguage.english ? "Capture failed: " : "截图失败：") + error.localizedDescription)
+        if captureAccessDenied(error) {
+          recoverCaptureAccess()
+          return
+        }
+        alert((L("capture.error")) + error.localizedDescription)
       }
     }
   }
@@ -323,6 +446,9 @@ class App: NSObject, NSApplicationDelegate {
   }
   @objc func cancel() {
     token += 1
+    stopDeadline()
+    startup?.cancel()
+    startup = nil
     busy = false
     closeHUD()
     dismissCandidates(except: window)
@@ -367,11 +493,11 @@ class App: NSObject, NSApplicationDelegate {
     let pos = rect.minY > visible.minY + 55 ? rect.minY - 53 : min(visible.maxY - 53, rect.maxY + 6)
     p.setFrameOrigin(
       NSPoint(x: max(visible.minX, min(visible.maxX - 465, sf.minX + r.minX)), y: pos))
-    status = NSTextField(labelWithString: L("准备中…"))
+    status = NSTextField(labelWithString: L("capture.preparing"))
     status.frame = NSRect(x: 12, y: 12, width: 252, height: 22)
     status.font = .systemFont(ofSize: 12, weight: .medium)
     p.contentView?.addSubview(status)
-    for (i, t) in [L("取消"), L("结束并编辑")].enumerated() {
+    for (i, t) in [L("tool.cancel"), L("scroll.finish")].enumerated() {
       let b = NSButton(title: t, target: self, action: i == 0 ? #selector(cancel) : #selector(done))
       b.frame = NSRect(x: 264 + i * 72, y: 7, width: i == 0 ? 72 : 120, height: 32)
       p.contentView?.addSubview(b)
@@ -397,14 +523,16 @@ class App: NSObject, NSApplicationDelegate {
       while token == key {
         do {
           let finalSample = finishRequested
+          armDeadline(scroll: true)
           let im = try await frame(f, r, scale: scale)
           guard token == key else { return }
+          stopDeadline()
           failures = 0
           let old = join
           let (updated, msg, thumb) = await Task.detached(priority: .userInitiated) {
-            () -> (Join, String, CGImage?) in
+            () -> (Join, JoinStatus, CGImage?) in
             var current = old ?? Join(im)
-            let message = old == nil ? "下滚拼接 · 上滚裁剪" : current.add(im)
+            let message = old == nil ? .direction : current.add(im)
             let changed = old?.height != current.height
             return (current, message, changed ? current.thumbnail() : nil)
           }.value
@@ -414,9 +542,9 @@ class App: NSObject, NSApplicationDelegate {
             miniature.update(thumb, height: updated.height, visible: im.height)
             if !hud.isVisible { hud.orderFrontRegardless() }
           }
-          let warning = msg.contains("未匹配") || msg.contains("失败") || msg.contains("上限")
+          let warning = msg.isWarning
           status.textColor = warning ? .systemOrange : .labelColor
-          let localized = msg.hasPrefix("已裁掉 ") ? L("已裁掉 ") + msg.dropFirst(4) : L(msg)
+          let localized = msg.localized
           status.stringValue = warning ? localized : "\(updated.height) px · " + localized
           if finalSample {
             openEditor()
@@ -425,9 +553,16 @@ class App: NSObject, NSApplicationDelegate {
           if !finishRequested { try await Task.sleep(nanoseconds: 100_000_000) }
         } catch {
           guard token == key else { return }
+          stopDeadline()
+          if captureAccessDenied(error) {
+            displayFilters.removeAll()
+            if join != nil { pauseScroll(); alert(RecordingCopy.saveScroll.text) }
+            else { cancel(); recoverCaptureAccess() }
+            return
+          }
           failures += 1
           if !finishRequested && failures <= 2 && !Task.isCancelled {
-            status.stringValue = L("取帧失败，正在重试…")
+            status.stringValue = L("scroll.retry")
             try? await Task.sleep(nanoseconds: 200_000_000)
             continue
           }
@@ -444,6 +579,7 @@ class App: NSObject, NSApplicationDelegate {
     }
   }
   private func pauseScroll() {
+    stopDeadline()
     samplingStopped = true
     border?.orderOut(nil)
     preview?.orderOut(nil)
@@ -459,7 +595,7 @@ class App: NSObject, NSApplicationDelegate {
       }
     }
     status.textColor = .systemOrange
-    status.stringValue = L("采集中断，可编辑已截内容")
+    status.stringValue = L("scroll.interrupted")
     if finishRequested { openEditor() }
   }
   @objc func done() {
@@ -467,13 +603,13 @@ class App: NSObject, NSApplicationDelegate {
     if samplingStopped { openEditor(); return }
     // Finish on a fresh sample, not the last frame before the click.
     finishRequested = true
-    status.stringValue = L("正在完成…")
+    status.stringValue = L("scroll.finishing")
   }
   private func openEditor() {
     guard let im = join?.finish() else {
       samplingStopped = true
       finishRequested = false
-      status.stringValue = L("无法合成长图，请重试")
+      status.stringValue = L("scroll.failed")
       return
     }
     guard !captureArea.isEmpty else { return }

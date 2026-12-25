@@ -1,0 +1,14 @@
+"title" = "截图需要屏幕录制权限";
+"enable" = "在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」中开启 SnipWeave，然后重新打开应用。";
+"repair" = "已开启仍无法截图？退出 SnipWeave，在录制列表中只选中 SnipWeave，点「−」移除该条目，再点「+」添加「应用程序」中的 SnipWeave。开启权限后重新打开应用。";
+"historyWarning" = "退出或重启应用会清空临时截图历史，请先保存需要的截图。";
+"restart" = "重启 SnipWeave";
+"finishExport" = "请先完成截图和导出。";
+"saveScroll" = "请先保存长截图，再检查屏幕录制权限。";
+"guide" = "在隐私与安全性中开启屏幕录制，按系统提示重新打开应用。无需辅助功能。";
+"label" = "屏幕录制";
+"allowed" = "已授权";
+"denied" = "待授权";
+"settings" = "系统设置…";
+"menu" = "屏幕录制权限…";
+"cancel" = "取消";

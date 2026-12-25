@@ -116,7 +116,7 @@ extension App {
       let display = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main
     else { return }
     guard let im = Self.clipboardImage(.general) else {
-      alert(L("请先复制图片（最多 4500 万像素，单边不超过 32000 像素）。"))
+      alert(L("clipboard.required"))
       return
     }
     previous = NSWorkspace.shared.frontmostApplication

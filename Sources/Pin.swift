@@ -44,8 +44,8 @@ final class FloatingShot: NSPanel {
     refreshLanguage()
   }
   func refreshLanguage() {
-    contentView?.toolTip = L("拖动移动 · 滚轮缩放 · 双击适应/原大 · 右键更多")
-    title = L("贴图") + " · \(Int((zoom*100).rounded()))%"
+    contentView?.toolTip = L("pin.gestures")
+    title = L("tool.pin") + " · \(Int((zoom*100).rounded()))%"
   }
   var area: CGRect { (screen ?? NSScreen.main!).visibleFrame }
   func context() -> NSMenu {
@@ -56,17 +56,17 @@ final class FloatingShot: NSPanel {
       i.tag = tag
       i.state = checked ? .on : .off
     }
-    add(L("复制原图"), 1)
-    add(L("另存为…"), 2)
+    add(L("pin.copy"), 1)
+    add(L("pin.saveAs"), 2)
     m.addItem(.separator())
-    add(L("保持置顶"), 3, level == .floating)
-    add(L("适应屏幕"), 4)
-    add(L("放大"), 5)
-    add(L("缩小"), 6)
+    add(L("pin.top"), 3, level == .floating)
+    add(L("pin.fit"), 4)
+    add(L("pin.zoomIn"), 5)
+    add(L("pin.zoomOut"), 6)
     m.addItem(.separator())
-    for n in [100, 80, 60, 40, 25] { add(L("不透明度") + " \(n)%", n, Int((alphaValue * 100).rounded()) == n) }
+    for n in [100, 80, 60, 40, 25] { add(L("pin.opacity") + " \(n)%", n, Int((alphaValue * 100).rounded()) == n) }
     m.addItem(.separator())
-    add(L("关闭贴图"), 7)
+    add(L("pin.close"), 7)
     return m
   }
   @objc func command(_ item: NSMenuItem) {

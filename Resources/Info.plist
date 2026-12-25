@@ -6,8 +6,8 @@
 <key>CFBundleName</key><string>SnipWeave</string>
 <key>CFBundleDisplayName</key><string>SnipWeave</string>
 <key>CFBundleIdentifier</key><string>studio.h8848.snipweave</string>
-<key>CFBundleVersion</key><string>23</string>
-<key>CFBundleShortVersionString</key><string>0.9.5</string>
+<key>CFBundleVersion</key><string>30</string>
+<key>CFBundleShortVersionString</key><string>0.9.6</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>

@@ -55,7 +55,7 @@ struct CaptureShelf {
 extension App {
   func setupShelf(_ menu: NSMenu) {
     shelf.limit = UserDefaults.standard.integer(forKey: "snapHistoryLimit")
-    let entry = NSMenuItem(title: L("截图历史"), action: nil, keyEquivalent: "")
+    let entry = NSMenuItem(title: L("history.title"), action: nil, keyEquivalent: "")
     menu.addItem(entry)
     entry.submenu = shelfMenu
     rebuildShelf()
@@ -64,7 +64,7 @@ extension App {
     let m = shelfMenu
     m.removeAllItems()
     m.autoenablesItems = false
-    let label = m.addItem(withTitle: L("仅本次运行 · 点击缩略图复制"), action: nil, keyEquivalent: "")
+    let label = m.addItem(withTitle: L("history.session"), action: nil, keyEquivalent: "")
     label.isEnabled = false
     for (idx, entry) in shelf.entries.enumerated() {
       let b = m.addItem(withTitle: entry.title, action: #selector(recall(_:)), keyEquivalent: "")
@@ -74,14 +74,14 @@ extension App {
     }
     m.addItem(.separator())
     for n in [0, 5, 10, 20] {
-      let title = n == 0 ? L("关闭历史并清空") : (UILanguage.english ? "Keep Last \(n)" : "保留最近 \(n) 张")
+      let title = n == 0 ? L("history.disable") : (LF("history.keepLast", n))
       let b = m.addItem(withTitle: title, action: #selector(setLimit(_:)), keyEquivalent: "")
       b.tag = n
       b.target = self
       b.state = shelf.limit == n ? .on : .off
     }
     m.addItem(.separator())
-    let clear = m.addItem(withTitle: L("清空本次历史"), action: #selector(clearShelf), keyEquivalent: "")
+    let clear = m.addItem(withTitle: L("history.clearSession"), action: #selector(clearShelf), keyEquivalent: "")
     clear.isEnabled = !shelf.entries.isEmpty
     clear.target = self
   }
@@ -92,7 +92,7 @@ extension App {
   }
   @objc func recall(_ b: NSMenuItem) {
     guard shelf.entries.indices.contains(b.tag) else { return }
-    if !LocalClipboard.putPNG(shelf.entries[b.tag].png) { alert(L("无法复制图片")) }
+    if !LocalClipboard.putPNG(shelf.entries[b.tag].png) { alert(L("clipboard.copyFailed")) }
   }
   @objc func setLimit(_ b: NSMenuItem) {
     shelf.limit = b.tag

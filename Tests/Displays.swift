@@ -5,15 +5,34 @@ import AppKit
 func testDisplays(_ image: CGImage) {
   // Simulate a display change while a scroll frame is still in flight.
   let session = App()
+  session.busy = true
+  let stalled = session.token
+  session.armDeadline(scroll: false, seconds: 0.01)
+  RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+  precondition(!session.busy && session.token != stalled && session.window == nil)
+  session.busy = true
+  session.armDeadline(scroll: false, seconds: 0.01)
+  session.stopDeadline()
+  let fresh = session.token
+  RunLoop.main.run(until: Date().addingTimeInterval(0.06))
+  precondition(session.busy && session.token == fresh)
+  session.cancel()
+  print("PASS capture timeout frees next request; stale timer ignored")
   session.panel = NSPanel(contentRect: CGRect(x: -99999, y: -99999, width: 460, height: 46),
                           styleMask: .borderless, backing: .buffered, defer: false)
   session.status = NSTextField(labelWithString: "")
   session.join = Join(image)
+  let waiting = session.token
+  session.armDeadline(scroll: true, seconds: 0.01)
+  RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+  precondition(session.token != waiting && session.panel != nil && session.join?.height == image.height)
+  precondition(session.status.stringValue == L("scroll.interrupted"))
+  print("PASS stalled scrolling preserves stitched content")
   let key = session.token
   let change = Notification(name: NSApplication.didChangeScreenParametersNotification)
   session.applicationDidChangeScreenParameters(change)
   precondition(session.token != key && session.panel != nil && session.join?.height == image.height)
-  precondition(session.status.stringValue == L("采集中断，可编辑已截内容"))
+  precondition(session.status.stringValue == L("scroll.interrupted"))
   if let display = session.screen { precondition(display.visibleFrame.contains(session.panel!.frame)) }
   session.cancel()
   precondition(session.join == nil && session.panel == nil)

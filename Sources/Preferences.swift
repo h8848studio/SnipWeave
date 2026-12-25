@@ -9,9 +9,9 @@ final class PreferencesModel: ObservableObject {
   @Published var launch = SMAppService.mainApp.status == .enabled
   @Published var order = Array(
     Canvas.ordered(
-      UserDefaults.standard.stringArray(forKey: "orderedTools") ?? [], hidden: [], stitched: false
+      LegacyTools.read("orderedTools", from: UserDefaults.standard), hidden: [], stitched: false
     ).dropLast(2))
-  @Published var hidden = Set(UserDefaults.standard.stringArray(forKey: "hiddenTools") ?? [])
+  @Published var hidden = Set(LegacyTools.read("hiddenTools", from: UserDefaults.standard))
   weak var window: PreferencesWindow?
   func stop() {
     guard active != nil else { return }
@@ -27,7 +27,7 @@ final class PreferencesModel: ObservableObject {
       return
     }
     active = slot
-    note = L("按下新组合键，Esc 取消")
+    note = L("shortcut.record")
     app.releaseKeys()
     window?.recorder = { [weak self] key in
       guard let self else { return }
@@ -36,7 +36,7 @@ final class PreferencesModel: ObservableObject {
         return
       }
       guard key.valid else {
-        self.note = L("请使用 ⌘⇧、⌥ 或 ⌃ 搭配字母或数字，也可使用 F1–F12。")
+        self.note = L("shortcut.requirements")
         return
       }
       var list = self.chords
@@ -52,7 +52,7 @@ final class PreferencesModel: ObservableObject {
       note = error
     } else {
       chords = list
-      note = L("已更新全局快捷键")
+      note = L("shortcut.updated")
     }
   }
   func saveTools() {
@@ -75,8 +75,8 @@ struct PreferencesView: View {
   @State var effect = Backdrop.stored
   @AppStorage(UILanguage.key) var language = UILanguage.defaultChoice
   var sections: [(String, String)] { [
-    (L("常规"), "gearshape"), (L("快捷键"), "keyboard"), (L("工具栏"), "slider.horizontal.3"), (L("截图背景"), "photo"),
-    (L("贴图"), "pin"), (L("导出"), "square.and.arrow.down"),
+    (L("settings.general"), "gearshape"), (L("settings.shortcuts"), "keyboard"), (L("settings.toolbar"), "slider.horizontal.3"), (L("settings.background"), "photo"),
+    (L("tool.pin"), "pin"), (L("export.title"), "square.and.arrow.down"),
   ] }
   var body: some View {
     HStack(spacing: 0) {
@@ -106,7 +106,7 @@ struct PreferencesView: View {
           }.buttonStyle(.plain)
         }
         Spacer()
-        Label(L("仅在本机处理"), systemImage: "lock").font(.caption).foregroundStyle(.secondary).padding(8)
+        Label(L("settings.localOnly"), systemImage: "lock").font(.caption).foregroundStyle(.secondary).padding(8)
       }.padding(.horizontal, 12).padding(.vertical, 22).frame(width: 174).background(
         .regularMaterial)
       Divider()
@@ -122,25 +122,25 @@ struct PreferencesView: View {
               UserDefaults.standard.set(try? JSONEncoder().encode(b), forKey: "backdrop")
             }
           HStack {
-            Text(L("下次截图生效，识别和取色不添加背景。")).font(.caption).foregroundStyle(.secondary)
+            Text(L("background.hint")).font(.caption).foregroundStyle(.secondary)
             Spacer()
-            Button(L("恢复原图")) { effect = Backdrop() }
+            Button(L("background.reset")) { effect = Backdrop() }
           }
         case 5: ExportSettings()
         default:
           GroupBox {
             VStack(alignment: .leading, spacing: 18) {
-              Toggle(L("新贴图默认置顶"), isOn: $pinTop)
+              Toggle(L("pin.alwaysOnTop"), isOn: $pinTop)
               HStack {
-                Text(L("不透明度"))
+                Text(L("pin.opacity"))
                 Slider(value: $opacity, in: 0.25...1, step: 0.05)
                 Text("\(Int((opacity*100).rounded()))%").monospacedDigit()
               }
             }.padding(12)
           }
-          Text(L("拖动图片移动，滚轮或双指缩放。右键可切换置顶、调整透明度、复制原图或保存图片。")).foregroundStyle(.secondary).fixedSize(
+          Text(L("pin.help")).foregroundStyle(.secondary).fixedSize(
             horizontal: false, vertical: true)
-          Button(L("恢复默认")) {
+          Button(L("settings.reset")) {
             pinTop = true
             opacity = 1
           }
@@ -153,17 +153,17 @@ struct PreferencesView: View {
     VStack(alignment: .leading, spacing: 18) {
       GroupBox {
         VStack(alignment: .leading, spacing: 16) {
-          Picker(UILanguage.english ? "Language" : "语言 / Language", selection: $language) {
-            Text("简体中文").tag("zh-Hans")
-            Text("English").tag("en")
-            Text(UILanguage.english ? "System" : "跟随系统").tag("system")
+          Picker(L("language.title"), selection: $language) {
+            Text(L("language.chinese")).tag("zh-Hans")
+            Text(L("language.english")).tag("en")
+            Text(L("language.system")).tag("system")
           }.pickerStyle(.segmented).onChange(of: language) { _, _ in
             model.note = ""
-            model.window?.title = L("SnipWeave 偏好设置")
+            model.window?.title = L("settings.title")
             app.refreshLanguage()
           }
           Toggle(
-            L("登录时启动 SnipWeave"),
+            L("settings.login"),
             isOn: Binding(
               get: { model.launch },
               set: { _ in
@@ -172,48 +172,48 @@ struct PreferencesView: View {
               }))
           Divider()
           HStack {
-            Text(L("屏幕录制"))
+            Text(RecordingCopy.label.text)
             Spacer()
-            Text(CGPreflightScreenCaptureAccess() ? L("已授权") : L("待授权")).foregroundStyle(.secondary)
-            Button(L("系统设置…")) { app.privacy() }
+            Text(CGPreflightScreenCaptureAccess() ? RecordingCopy.allowed.text : RecordingCopy.denied.text).foregroundStyle(.secondary)
+            Button(RecordingCopy.settings.text) { app.privacy() }
           }
         }.padding(10)
       }
       GroupBox {
         VStack(alignment: .leading, spacing: 10) {
-          Picker(L("截图历史"), selection: $limit) {
-            Text(L("关闭并清空")).tag(0)
-            ForEach([5, 10, 20], id: \.self) { n in Text(UILanguage.english ? "Last \(n)" : "最近 \(n) 张").tag(n) }
+          Picker(L("history.title"), selection: $limit) {
+            Text(L("history.off")).tag(0)
+            ForEach([5, 10, 20], id: \.self) { n in Text(LF("history.last", n)).tag(n) }
           }.onChange(of: limit) { _, n in
             app.shelf.limit = n
             app.rebuildShelf()
           }
-          Text(L("仅存于本次运行的内存中。退出或关闭历史会清空记录，不会删除已保存的文件。")).foregroundStyle(.secondary).fixedSize(
+          Text(L("history.hint")).foregroundStyle(.secondary).fixedSize(
             horizontal: false, vertical: true)
-          Button(L("清空历史")) { app.clearShelf() }
+          Button(L("history.clear")) { app.clearShelf() }
         }.padding(10)
       }
-      Text(L("⇧⌘A / ⇧⌘S 为初始快捷键。滚动长图由你手动控制，下滚拼接，上滚裁剪。")).font(.callout).foregroundStyle(.secondary)
+      Text(L("shortcut.defaults")).font(.callout).foregroundStyle(.secondary)
     }
   }
   var shortcuts: some View {
     VStack(alignment: .leading, spacing: 16) {
-      Text(L("点击右侧按钮，再按下新的组合键。")).foregroundStyle(.secondary)
+      Text(L("shortcut.instructions")).foregroundStyle(.secondary)
       GroupBox {
         VStack(spacing: 14) {
           ForEach(0..<2, id: \.self) { i in
             HStack {
               Label(
-                i == 0 ? L("区域截图") : L("滚动长截图"),
+                i == 0 ? L("capture.area") : L("capture.scrolling"),
                 systemImage: i == 0 ? "viewfinder" : "arrow.up.and.down.square")
               Spacer()
               if model.conflicts.contains(i) {
-                Label(L("未注册"), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Label(L("shortcut.unavailable"), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
               }
               Button {
                 model.start(i)
               } label: {
-                Text(model.active == i ? L("等待按键…") : model.chords[i].label).frame(width: 136)
+                Text(model.active == i ? L("shortcut.wait") : model.chords[i].label).frame(width: 136)
               }.controlSize(.large)
             }
             if i == 0 { Divider() }
@@ -222,19 +222,19 @@ struct PreferencesView: View {
       }
       if !model.conflicts.isEmpty && model.active == nil {
         HStack {
-          Text(L("快捷键未注册，请在偏好设置中更换或退出冲突应用。")).foregroundStyle(.orange)
-          Button(L("重新注册")) { app.refresh(); model.conflicts = app.conflicts }
+          Text(L("shortcut.conflict")).foregroundStyle(.orange)
+          Button(L("shortcut.retry")) { app.refresh(); model.conflicts = app.conflicts }
         }
       }
       Text(model.note).foregroundStyle(.secondary)
-      Button(L("恢复默认快捷键")) { model.apply(Chord.standard) }
+      Button(L("shortcut.restore")) { model.apply(Chord.standard) }
       Divider()
-      Text(L("编辑时：V 选择 · O 文字识别 · Q 二维码 · P 取色 · M 放大镜")).font(.callout)
+      Text(L("shortcut.editor")).font(.callout)
     }
   }
   var tools: some View {
     VStack(alignment: .leading, spacing: 9) {
-      Text(L("勾选显示，使用箭头调整顺序。取消和复制始终保留。")).foregroundStyle(.secondary)
+      Text(L("toolbar.help")).foregroundStyle(.secondary)
       ScrollView {
         LazyVStack(spacing: 3) {
           ForEach(model.order, id: \.self) { name in
@@ -267,14 +267,14 @@ struct PreferencesView: View {
         }
       }
       HStack {
-        Button(L("精简布局")) {
+        Button(L("toolbar.compact")) {
           model.hidden = Set(model.order).subtracting([
-            "选择", "矩形", "箭头", "画笔", "马赛克", "文字", "撤销", "颜色与粗细", "保存", "长截图", "贴图", "背景",
+            "tool.select", "tool.rectangle", "tool.arrow", "tool.pen", "tool.pixelate", "tool.text", "tool.undo", "tool.style", "tool.save", "tool.scroll", "tool.pin", "tool.background",
           ])
           model.saveTools()
         }
         Spacer()
-        Button(L("恢复默认")) {
+        Button(L("settings.reset")) {
           model.hidden = []
           model.order = Canvas.toolNames
           model.saveTools()
@@ -316,7 +316,7 @@ extension App {
         contentRect: NSRect(x: 0, y: 0, width: 768, height: 492),
         styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
     if preferences == nil {
-      w.title = L("SnipWeave 偏好设置")
+      w.title = L("settings.title")
       w.isReleasedWhenClosed = false
       w.center()
       preferences = w

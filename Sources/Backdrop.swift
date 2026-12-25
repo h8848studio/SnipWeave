@@ -6,7 +6,7 @@ struct Backdrop: Equatable, Codable {
   var padding = 48.0
   var radius = 20.0
   var shadow = true
-  static let names = ["原图", "海湾", "晚霞", "紫藤", "石墨", "白纸", "透明"]
+  static let names = ["background.original", "background.bay", "background.sunset", "background.lilac", "background.graphite", "background.paper", "background.clear"]
   static let pairs = [
     (0, 0), (0x08365F, 0x4AE1C5), (0xCA4677, 0xFFCA7A), (0x4841A8, 0xD3B5FF), (0x18202C, 0x536878),
     (0xF8F9FC, 0xF8F9FC), (0, 0),
@@ -78,17 +78,17 @@ struct BackdropPicker: View {
           Image(decorative: result, scale: 1).resizable().scaledToFit().padding(10)
         }
       }.frame(height: 200)
-      Picker(L("背景"), selection: $value.style) {
+      Picker(L("tool.background"), selection: $value.style) {
         ForEach(Backdrop.names.indices, id: \.self) { i in Text(L(Backdrop.names[i])).tag(i) }
       }.pickerStyle(.segmented).labelsHidden()
       HStack(spacing: 12) {
-        Text(L("留白"))
+        Text(L("background.padding"))
         Slider(value: $value.padding, in: 0...128, step: 4)
         Text("\(Int(value.padding)) px").monospacedDigit().frame(width: 54)
-        Text(L("圆角"))
+        Text(L("background.radius"))
         Slider(value: $value.radius, in: 0...64, step: 2)
         Text("\(Int(value.radius)) px").monospacedDigit().frame(width: 48)
-        Toggle(L("阴影"), isOn: $value.shadow)
+        Toggle(L("background.shadow"), isOn: $value.shadow)
       }.disabled(value.style == 0)
     }
   }
@@ -102,13 +102,13 @@ struct Decorator: View {
     ZStack {
       Color.black.opacity(0.34).contentShape(Rectangle()).onTapGesture { finish(nil) }
       VStack(alignment: .leading, spacing: 18) {
-        Text(L("截图背景")).font(.title2.bold())
+        Text(L("settings.background")).font(.title2.bold())
         BackdropPicker(value: $value, image: image)
         HStack {
-          Text(L("仅用于本次复制、保存和贴图")).foregroundStyle(.secondary)
+          Text(L("background.once")).foregroundStyle(.secondary)
           Spacer()
-          Button(L("取消")) { finish(nil) }.keyboardShortcut(.cancelAction)
-          Button(L("应用")) { finish(value) }.keyboardShortcut(.defaultAction)
+          Button(L("tool.cancel")) { finish(nil) }.keyboardShortcut(.cancelAction)
+          Button(L("common.apply")) { finish(value) }.keyboardShortcut(.defaultAction)
         }
       }.padding(24).frame(width: 570).background(
         .regularMaterial, in: RoundedRectangle(cornerRadius: 18))

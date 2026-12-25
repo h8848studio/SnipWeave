@@ -59,13 +59,13 @@ extension App {
     return true
   }
   func applyKeys(_ list: [Chord]) -> String? {
-    guard list.count == 2, list[0] != list[1] else { return L("普通截图和长截图不能使用相同的组合。") }
-    guard list.allSatisfy({ $0.valid }) else { return L("请选择带修饰键的字母、数字，或 F1–F12。") }
+    guard list.count == 2, list[0] != list[1] else { return L("shortcut.duplicate") }
+    guard list.allSatisfy({ $0.valid }) else { return L("shortcut.invalid") }
     releaseKeys()
     for (i, c) in list.enumerated() {
       if !register(c, i) {
         refresh()
-        return c.label + L(" 注册失败，可能已被占用。已保留原设置。")
+        return c.label + L("shortcut.taken")
       }
     }
     UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: "captureKeys")

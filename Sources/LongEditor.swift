@@ -22,7 +22,7 @@ final class LongEditor: NSView {
     super.init(frame: frame)
     canvas.region = canvas.bounds
     canvas.tool =
-      (UserDefaults.standard.stringArray(forKey: "hiddenTools") ?? []).contains("矩形") ? "选择" : "矩形"
+      (LegacyTools.read("hiddenTools", from: UserDefaults.standard)).contains("tool.rectangle") ? "tool.select" : "tool.rectangle"
     let width = min(size.width, bounds.width)
     let height = min(size.height, anchor.height, bounds.height - 104)
     let x = min(max(0, anchor.minX), bounds.width - width)
@@ -47,7 +47,7 @@ final class LongEditor: NSView {
       x: max(0, min(bounds.width - sz.width, viewport.frame.maxX - sz.width)), y: y - sz.height - 8,
       width: sz.width, height: sz.height)
     let tip = NSTextField(
-      labelWithString: "  \(image.width) × \(image.height) px   ·   " + (UILanguage.english ? "Scroll to view · Drag to draw · Double-click to copy all  " : "滚动查看 · 拖动画框 · 双击复制整张  "))
+      labelWithString: "  \(image.width) × \(image.height) px   ·   " + (L("editor.instructions")))
     tip.font = .systemFont(ofSize: 13, weight: .medium)
     tip.textColor = .white
     tip.drawsBackground = true

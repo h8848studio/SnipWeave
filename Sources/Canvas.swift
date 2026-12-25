@@ -81,28 +81,28 @@ class Canvas: NSView {
   @objc func action(_ b: NSButton) {
     commit()
     let t = b.identifier!.rawValue
-    if t != "颜色与粗细" { palette.isHidden = true }
+    if t != "tool.style" { palette.isHidden = true }
     switch t {
-    case "文字识别", "二维码":
+    case "tool.ocr", "tool.qr":
       guard let host = window?.contentView, let im = render() else { return }
-      _ = ResultOverlay(host: host, canvas: self, image: im, qr: t == "二维码")
+      _ = ResultOverlay(host: host, canvas: self, image: im, qr: t == "tool.qr")
       return
-    case "复制": finish(false)
-    case "保存": finish(true)
-    case "背景":
+    case "tool.copy": finish(false)
+    case "tool.save": finish(true)
+    case "tool.background":
       openBackdrop()
       return
-    case "贴图":
+    case "tool.pin":
       if let im = outputImage() {
         app.cancel()
         app.pin(im)
       }
-    case "取消": app.cancel()
-    case "长截图": scroll()
-    case "删除": deleteSelection()
-    case "撤销": changeHistory(false)
-    case "重做": changeHistory(true)
-    case "颜色与粗细": togglePalette()
+    case "tool.cancel": app.cancel()
+    case "tool.scroll": scroll()
+    case "tool.delete": deleteSelection()
+    case "tool.undo": changeHistory(false)
+    case "tool.redo": changeHistory(true)
+    case "tool.style": togglePalette()
     default:
       selected = nil
       tool = !stitched && tool == t ? "" : t
@@ -114,11 +114,11 @@ class Canvas: NSView {
   }
   func scroll() {
     guard region.height >= 120, region.width >= 80 else {
-      alert(L("长截图请框选至少 80 × 120 点的滚动区域"))
+      alert(L("scroll.minSize"))
       return
     }
     if !marks.isEmpty {
-      alert(L("长截图将重新采集屏幕，请先撤销标注。"))
+      alert(L("scroll.undoFirst"))
       return
     }
     app.scroll(region)
@@ -139,7 +139,7 @@ class Canvas: NSView {
       remember()
       marks.append(
         Mark(
-          tool: "文字", pts: [field.frame.origin], color: color, text: field.stringValue,
+          tool: "tool.text", pts: [field.frame.origin], color: color, text: field.stringValue,
           width: thickness))
     }
     editing = nil
@@ -171,13 +171,13 @@ class Canvas: NSView {
     case 51, 117: deleteSelection()
     case 6 where e.modifierFlags.contains(.command): changeHistory(e.modifierFlags.contains(.shift))
     case 9 where !e.modifierFlags.contains(.command):
-      tool = "选择"
+      tool = "tool.select"
       toolbar()
     case 8 where e.modifierFlags.contains(.command): finish(false)
     case 1 where e.modifierFlags.contains(.command): finish(true)
     case 31, 12, 35, 46:
       guard e.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return }
-      let name = [31: "文字识别", 12: "二维码", 35: "取色", 46: "放大镜"][Int(e.keyCode)]
+      let name = [31: "tool.ocr", 12: "tool.qr", 35: "tool.colorPicker", 46: "tool.magnifier"][Int(e.keyCode)]
       if let b = bar.arrangedSubviews.compactMap({ $0 as? NSButton }).first(where: {
         $0.identifier?.rawValue == name
       }) {
@@ -205,23 +205,23 @@ class Canvas: NSView {
     old = region
     cursorPoint = nil
     hoverRect = .zero
-    if tool == "取色" {
+    if tool == "tool.colorPicker" {
       mode = "idle"
       if let c = sampledColor(at: convert(e.locationInWindow, from: nil)), let hex = hexColor(c) {
         guard LocalClipboard.put(hex) else { return }
         showSample(hex)
         color = c
-        tool = stitched ? "矩形" : ""
+        tool = stitched ? "tool.rectangle" : ""
         toolbar()
         if let b = bar.arrangedSubviews.compactMap({ $0 as? NSButton }).first(where: {
-          $0.identifier?.rawValue == "取色"
+          $0.identifier?.rawValue == "tool.colorPicker"
         }) {
-          b.toolTip = L("已复制 ") + hex + L(" · 取色 P")
+          b.toolTip = L("color.copied") + hex + L("color.pickerSuffix")
         }
       }
       return
     }
-    if tool == "选择" && region.contains(p) {
+    if tool == "tool.select" && region.contains(p) {
       if e.clickCount == 2
         && !marks.contains(where: { $0.frame.insetBy(dx: -5, dy: -5).contains(p) })
       {
@@ -235,7 +235,7 @@ class Canvas: NSView {
     }
     selected = nil
     if region.contains(p) && e.clickCount == 2 {
-      if mode == "number", let last = marks.last, last.tool == "序号", let a = last.pts.first,
+      if mode == "number", let last = marks.last, last.tool == "tool.number", let a = last.pts.first,
         hypot(p.x - a.x, p.y - a.y) < 5
       {
         marks.removeLast()
@@ -248,12 +248,12 @@ class Canvas: NSView {
     {
       mode = "resize"
       handle = h
-    } else if region.contains(p) && tool == "文字" {
+    } else if region.contains(p) && tool == "tool.text" {
       beginText(p)
       return
-    } else if region.contains(p) && tool == "序号" {
+    } else if region.contains(p) && tool == "tool.number" {
       remember()
-      let number = (marks.filter { $0.tool == "序号" }.compactMap { Int($0.text) }.max() ?? 0) + 1
+      let number = (marks.filter { $0.tool == "tool.number" }.compactMap { Int($0.text) }.max() ?? 0) + 1
       marks.append(Mark(tool: tool, pts: [p], color: color, text: String(number), width: thickness))
       mode = "number"
     } else if region.contains(p) && !tool.isEmpty {
@@ -320,7 +320,7 @@ class Canvas: NSView {
       avoidStroke(at: p)
       guard !marks.isEmpty else { return }
       let i = marks.count - 1
-      if marks[i].pts.count > 1 && !["画笔", "荧光笔"].contains(tool) {
+      if marks[i].pts.count > 1 && !["tool.pen", "tool.highlight"].contains(tool) {
         marks[i].pts[1] = p
       } else {
         marks[i].pts.append(p)
@@ -372,12 +372,12 @@ class Canvas: NSView {
       m.color.set()
       var path = NSBezierPath()
       switch m.tool {
-      case "放大镜":
+      case "tool.magnifier":
         drawLens(m)
         continue
-      case "矩形": path = NSBezierPath(rect: r)
-      case "圆形": path = NSBezierPath(ovalIn: r)
-      case "序号":
+      case "tool.rectangle": path = NSBezierPath(rect: r)
+      case "tool.ellipse": path = NSBezierPath(ovalIn: r)
+      case "tool.number":
         NSBezierPath(ovalIn: m.frame).fill()
         let attrs: [NSAttributedString.Key: Any] = [
           .font: NSFont.boldSystemFont(ofSize: m.radius * 1.13),
@@ -388,11 +388,11 @@ class Canvas: NSView {
         let sz = label.size(withAttributes: attrs)
         label.draw(
           at: CGPoint(x: a.x - sz.width / 2, y: a.y - sz.height / 2), withAttributes: attrs)
-      case "文字":
+      case "tool.text":
         (m.text as NSString).draw(
           at: a,
           withAttributes: [.font: m.font, .foregroundColor: m.color])
-      case "箭头":
+      case "tool.arrow":
         path.move(to: a)
         path.line(to: b)
         let angle = atan2(b.y - a.y, b.x - a.x)
@@ -400,11 +400,11 @@ class Canvas: NSView {
           path.move(to: b)
           path.line(to: CGPoint(x: b.x - 14 * cos(angle + dt), y: b.y - 14 * sin(angle + dt)))
         }
-      case "画笔", "荧光笔":
-        if m.tool == "荧光笔" { m.color.withAlphaComponent(0.38).setStroke() }
+      case "tool.pen", "tool.highlight":
+        if m.tool == "tool.highlight" { m.color.withAlphaComponent(0.38).setStroke() }
         path.move(to: a)
         for pt in m.pts { path.line(to: pt) }
-      case "马赛克":
+      case "tool.pixelate":
         let clip = r.intersection(region)
         if clip.isEmpty { continue }
         let k = factor
@@ -427,7 +427,7 @@ class Canvas: NSView {
         }
       default: break
       }
-      path.lineWidth = m.tool == "荧光笔" ? 8 + m.width * 3 : m.width
+      path.lineWidth = m.tool == "tool.highlight" ? 8 + m.width * 3 : m.width
       path.lineJoinStyle = .round
       path.lineCapStyle = .round
       path.stroke()
@@ -466,7 +466,7 @@ class Canvas: NSView {
         frame.lineWidth = 2
         frame.stroke()
       }
-      let title = long ? L("框选滚动内容 · 避开固定栏 · 松开后慢慢向下滚动") : L("单击选窗口 · 拖动框选 · 方向键微调 · 双击复制")
+      let title = long ? L("scroll.select") : L("capture.selectWindow")
       (title as NSString).draw(
         at: CGPoint(x: 32, y: 52),
         withAttributes: [.font: NSFont.boldSystemFont(ofSize: 17), .foregroundColor: NSColor.white, .backgroundColor: NSColor.black.withAlphaComponent(0.7)])

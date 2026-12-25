@@ -6,11 +6,11 @@ extension Mark {
   var frame: CGRect {
     let a = pts[0]
     switch tool {
-    case "文字":
+    case "tool.text":
       return CGRect(origin: a, size: (text as NSString).size(withAttributes: [.font: font]))
-    case "序号":
+    case "tool.number":
       return CGRect(x: a.x - radius, y: a.y - radius, width: 2 * radius, height: 2 * radius)
-    case "画笔", "荧光笔":
+    case "tool.pen", "tool.highlight":
       return pts.reduce(CGRect(origin: a, size: .zero)) {
         $0.union(CGRect(origin: $1, size: .zero))
       }
@@ -18,7 +18,7 @@ extension Mark {
     }
   }
   var corners: [CGPoint] {
-    if tool == "文字" || tool == "序号" { return [] }
+    if tool == "tool.text" || tool == "tool.number" { return [] }
     let r = frame
     return [
       CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY),
@@ -87,7 +87,7 @@ extension Canvas {
     thickness = m.width
     original = m
     mode = "translate"
-    if m.tool == "文字" && clicks >= 2 { beginText(m.pts[0], index: i) }
+    if m.tool == "tool.text" && clicks >= 2 { beginText(m.pts[0], index: i) }
   }
   func transformObject(_ p: CGPoint) {
     guard let idx = selected, let base = original else { return }

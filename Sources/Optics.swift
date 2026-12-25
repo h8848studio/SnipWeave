@@ -35,7 +35,7 @@ func readSRGB(_ pixel: CGImage) -> NSColor? {
 extension Canvas {
   func showSample(_ hex: String) {
     guard let host = bar.superview else { return }
-    let text = NSTextField(labelWithString: L("  已复制 ") + hex + "  ")
+    let text = NSTextField(labelWithString: L("color.copiedBadge") + hex + "  ")
     text.font = .monospacedSystemFont(ofSize: 14, weight: .medium)
     text.textColor = .white
     text.drawsBackground = true
@@ -78,7 +78,7 @@ extension Canvas {
     NSImage(cgImage: detail, size: circle.size).draw(
       in: circle, from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: nil)
     // Never magnify original pixels beneath a redaction.
-    for mask in marks where mask.tool == "马赛克" {
+    for mask in marks where mask.tool == "tool.pixelate" {
       let hidden = source.intersection(mask.frame.insetBy(dx: -1, dy: -1))
       if !hidden.isEmpty {
         NSColor.black.setFill()

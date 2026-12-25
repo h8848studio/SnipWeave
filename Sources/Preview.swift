@@ -61,7 +61,7 @@ final class StripPreview: NSView {
     let box = NSBezierPath(rect: cursor)
     box.lineWidth = 2
     box.stroke()
-    let title = (reversing ? L("回滚裁剪") : L("长图预览")) as NSString
+    let title = (reversing ? L("scroll.trimming") : L("scroll.preview")) as NSString
     title.draw(
       at: CGPoint(x: 10, y: bounds.height - 23),
       withAttributes: [

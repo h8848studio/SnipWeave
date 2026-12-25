@@ -2,7 +2,7 @@
 <h1 align="center">SnipWeave</h1>
 <p align="center"><strong>Scrolled too far? Scroll back to trim.</strong><br>A native Mac screenshot tool with inline annotation, double-click copy and on-device OCR.</p>
 
-<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.5"><strong>Download v0.9.5 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.6"><strong>Download v0.9.6 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
 
 ![Scroll down to extend a 420 px capture to 1,380 px, then back up to trim it to 1,060 px](docs/demos/scroll.gif)
 
@@ -17,7 +17,7 @@
 
 ## Try it
 
-**New in v0.9.5:** The toolbar stays visible while you draw unless it covers the selection and your stroke comes close. If scrolling capture stops after two retries, choose **Finish & Edit** to keep what you captured.
+**New in v0.9.6 (Build 30):** If a capture stalls, try your shortcut again after the timeout. Scrolling capture keeps the stitched portion. New English and Simplified Chinese prompts explain how to restore screen recording access.
 
 **Long-image OCR** now checks overlapping sections for missed lines. Select an area and press **O**. Copy the first result immediately, or wait while SnipWeave checks for skipped lines. If the result changes, choose **Show original** to compare it with the first OCR pass. Check numbers and URLs against the screenshot before using them.
 
@@ -30,6 +30,17 @@ brew install --cask h8848studio/tap/snipweave
 ```
 
 Already installed via Homebrew? Run `brew update && brew upgrade --cask snipweave`.
+
+**If macOS blocks launch:** Homebrew can finish installing even if macOS cannot verify the app. This is separate from screen recording access. Check the source and SHA-256 before deciding whether to open it. Do not disable Gatekeeper.
+
+### Upgrading from v0.9.5 to v0.9.6
+
+The public v0.9.5 DMG used an ad hoc signature. The v0.9.6 release build uses a fixed, self-signed certificate with the same bundle ID. macOS may ask for screen recording permission again. This is not Developer ID signing or Apple notarization.
+
+1. Save any temporary captures you need, then quit SnipWeave from the menu bar.
+2. **DMG:** replace SnipWeave in Applications and eject the disk image. **Homebrew:** run the upgrade command above instead. Don't use both methods or delete your preferences.
+3. Open SnipWeave from Applications and try **⇧⌘A** (or your custom shortcut). If asked, enable SnipWeave under **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit and reopen the app.
+4. If the switch is on but capture still fails, quit all copies of SnipWeave. In the same recording settings, select **SnipWeave only**, click **−** to remove its permission entry, then click **+** and choose **Applications → SnipWeave.app**. Enable it, reopen the app and test again. Simply toggling the switch may not work. Restart your Mac only if the problem persists.
 
 Alternatively, install Xcode and build from the repository root:
 
@@ -76,12 +87,12 @@ Quit older copies first. Look for the framed **S** in the menu bar. Grant SnipWe
 ```sh
 bash Scripts/test.sh --core   # synthetic stitching tests
 bash Scripts/test.sh          # also exercises UI and Vision in a graphical session
-bash Scripts/package.sh       # builds a DMG and SHA-256 file in dist/
+bash Scripts/package.sh --preview       # builds a DMG and SHA-256 file in dist/
 ```
 
 Tests and releases target arm64 only. Intel Macs are not supported.
 
-The default build uses an ad hoc signature, not Developer ID or Apple notarization. A rebuild may require renewed screen recording permission. Set `SNIPWEAVE_SIGN_IDENTITY` to an existing local code signing identity to use it instead. The packaging script does not notarize, upload or publish anything. Do not replace an existing installation without backing it up.
+Release packaging (without `--preview`) requires the pinned certificate fingerprint in `SNIPWEAVE_SIGN_IDENTITY`. Preview packages use a separate `-preview.dmg` filename. The default preview build uses an ad hoc signature, not Developer ID or Apple notarization. A rebuild may require renewed screen recording permission. Set `SNIPWEAVE_SIGN_IDENTITY` to an existing local code signing identity to use it instead. The packaging script does not notarize, upload or publish anything. Do not replace an existing installation without backing it up.
 
 [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 

@@ -5,7 +5,7 @@ final class GlassBar: NSVisualEffectView {
   // A toolbar lives for one capture. Resolve the current language once per bar.
   private let english = UILanguage.english
   private func label(_ key: String) -> String {
-    english ? UILanguage.translations[key] ?? key : key
+    UILanguage.text(key, english: english)
   }
   var arrangedSubviews: [NSView] { row.arrangedSubviews }
   override var fittingSize: NSSize { row.fittingSize }
@@ -44,8 +44,8 @@ final class GlassBar: NSVisualEffectView {
     let b = NSButton(title: name, target: owner, action: selector)
     b.identifier = NSUserInterfaceItemIdentifier(title)
     let hint = [
-      "选择": "V", "复制": "↩ / ⌘C", "保存": "⌘S", "撤销": "⌘Z", "重做": "⇧⌘Z", "长截图": "L", "取消": "Esc",
-      "删除": "Delete", "文字识别": "O", "二维码": "Q", "取色": label("P · 点选原图复制 HEX"), "放大镜": label("M · 拖动画出 2× 放大区"),
+      "tool.select": "V", "tool.copy": "↩ / ⌘C", "tool.save": "⌘S", "tool.undo": "⌘Z", "tool.redo": "⇧⌘Z", "tool.scroll": "L", "tool.cancel": "Esc",
+      "tool.delete": "Delete", "tool.ocr": "O", "tool.qr": "Q", "tool.colorPicker": label("hint.colorPicker"), "tool.magnifier": label("hint.magnifier"),
     ]
     b.toolTip = name + (hint[title].map { "  " + $0 } ?? "")
     b.setAccessibilityLabel(name)
@@ -73,18 +73,18 @@ extension Canvas {
   static let widths: [CGFloat] = [1.5, 3, 5, 8]
   static let toolGroups = [
     [
-      ("选择", "cursorarrow"), ("矩形", "rectangle"), ("圆形", "circle"), ("箭头", "arrow.up.right"),
-      ("画笔", "pencil"), ("荧光笔", "highlighter"), ("文字", "textformat"), ("序号", "1.circle"),
-      ("马赛克", "checkerboard.rectangle"), ("放大镜", "plus.magnifyingglass"),
+      ("tool.select", "cursorarrow"), ("tool.rectangle", "rectangle"), ("tool.ellipse", "circle"), ("tool.arrow", "arrow.up.right"),
+      ("tool.pen", "pencil"), ("tool.highlight", "highlighter"), ("tool.text", "textformat"), ("tool.number", "1.circle"),
+      ("tool.pixelate", "checkerboard.rectangle"), ("tool.magnifier", "plus.magnifyingglass"),
     ],
-    [("颜色与粗细", "circle.fill"), ("删除", "trash")],
-    [("撤销", "arrow.uturn.backward"), ("重做", "arrow.uturn.forward")],
-    [("文字识别", "text.viewfinder"), ("二维码", "qrcode.viewfinder"), ("取色", "eyedropper")],
+    [("tool.style", "circle.fill"), ("tool.delete", "trash")],
+    [("tool.undo", "arrow.uturn.backward"), ("tool.redo", "arrow.uturn.forward")],
+    [("tool.ocr", "text.viewfinder"), ("tool.qr", "qrcode.viewfinder"), ("tool.colorPicker", "eyedropper")],
     [
-      ("长截图", "arrow.up.and.down.square"), ("背景", "photo.artframe"), ("贴图", "pin"),
-      ("保存", "square.and.arrow.down"),
+      ("tool.scroll", "arrow.up.and.down.square"), ("tool.background", "photo.artframe"), ("tool.pin", "pin"),
+      ("tool.save", "square.and.arrow.down"),
     ],
-    [("取消", "xmark"), ("复制", "checkmark")],
+    [("tool.cancel", "xmark"), ("tool.copy", "checkmark")],
   ]
   static let editableTools = Array(toolGroups.dropLast().joined())
   static let toolNames = editableTools.map { $0.0 }
@@ -92,15 +92,15 @@ extension Canvas {
     var result = [String]()
     for t in order + toolNames
     where toolNames.contains(t) && !result.contains(t) && !hidden.contains(t)
-      && !(stitched && t == "长截图")
+      && !(stitched && t == "tool.scroll")
     { result.append(t) }
-    return result + ["取消", "复制"]
+    return result + ["tool.cancel", "tool.copy"]
   }
   func makeBar() {
     let pref = UserDefaults.standard
     let visible = Self.ordered(
-      pref.stringArray(forKey: "orderedTools") ?? [],
-      hidden: pref.stringArray(forKey: "hiddenTools") ?? [], stitched: stitched)
+      LegacyTools.read("orderedTools", from: pref),
+      hidden: LegacyTools.read("hiddenTools", from: pref), stitched: stitched)
     var last: Int?
     for title in visible {
       let idx = Self.toolGroups.firstIndex { $0.contains { $0.0 == title } }!
@@ -114,14 +114,14 @@ extension Canvas {
     loadStyle()
   }
   private func makePalette() {
-    for (i, name) in ["红色", "橙色", "黄色", "绿色", "蓝色", "紫色", "白色", "黑色"].enumerated() {
+    for (i, name) in ["color.red", "color.orange", "color.yellow", "color.green", "color.blue", "color.purple", "color.white", "color.black"].enumerated() {
       let b = palette.button(name, "circle.fill", self, #selector(style(_:)))
       b.tag = i
       b.contentTintColor = Self.colors[i]
       b.layer?.backgroundColor = NSColor.gray.withAlphaComponent(0.2).cgColor
     }
     palette.divider()
-    for (i, name) in ["细", "标准", "粗", "特粗"].enumerated() {
+    for (i, name) in ["width.thin", "width.regular", "width.thick", "width.extraThick"].enumerated() {
       let b = palette.button(name, "minus", self, #selector(style(_:)))
       b.tag = 10 + i
       let stroke = Self.widths[i]
@@ -139,8 +139,8 @@ extension Canvas {
   }
   func loadStyle() {
     let pref = UserDefaults.standard
-    let key = tool == "荧光笔" ? "markerColor" : "inkColor"
-    let index = pref.object(forKey: key) as? Int ?? (tool == "荧光笔" ? 2 : 0)
+    let key = tool == "tool.highlight" ? "markerColor" : "inkColor"
+    let index = pref.object(forKey: key) as? Int ?? (tool == "tool.highlight" ? 2 : 0)
     if Self.colors.indices.contains(index) { color = Self.colors[index] }
     let width = pref.object(forKey: "inkWidth") as? Int ?? 1
     if Self.widths.indices.contains(width) { thickness = Self.widths[width] }
@@ -150,7 +150,7 @@ extension Canvas {
     if isColor {
       color = Self.colors[sender.tag]
       let kind = selected.map { marks[$0].tool } ?? tool
-      UserDefaults.standard.set(sender.tag, forKey: kind == "荧光笔" ? "markerColor" : "inkColor")
+      UserDefaults.standard.set(sender.tag, forKey: kind == "tool.highlight" ? "markerColor" : "inkColor")
     } else {
       thickness = Self.widths[sender.tag - 10]
       UserDefaults.standard.set(sender.tag - 10, forKey: "inkWidth")
@@ -184,19 +184,19 @@ extension Canvas {
     for case let b as NSButton in bar.arrangedSubviews {
       let t = b.identifier!.rawValue
       let active =
-        (t == "背景" && decoration.style != 0) || t == tool || (t == "颜色与粗细" && !palette.isHidden)
+        (t == "tool.background" && decoration.style != 0) || t == tool || (t == "tool.style" && !palette.isHidden)
       b.layer?.backgroundColor =
         active ? NSColor.controlAccentColor.withAlphaComponent(0.2).cgColor : NSColor.clear.cgColor
       b.contentTintColor = active ? .controlAccentColor : .labelColor
       switch t {
-      case "撤销": b.isEnabled = !history.isEmpty
-      case "重做": b.isEnabled = !future.isEmpty
-      case "删除": b.isEnabled = selected != nil
-      case "颜色与粗细":
+      case "tool.undo": b.isEnabled = !history.isEmpty
+      case "tool.redo": b.isEnabled = !future.isEmpty
+      case "tool.delete": b.isEnabled = selected != nil
+      case "tool.style":
         b.contentTintColor = color
         if !active { b.layer?.backgroundColor = NSColor.gray.withAlphaComponent(0.25).cgColor }
-      case "取消": b.contentTintColor = .systemRed
-      case "复制":
+      case "tool.cancel": b.contentTintColor = .systemRed
+      case "tool.copy":
         b.contentTintColor = .white
         b.layer?.backgroundColor =
           NSColor(calibratedRed: 0.02, green: 0.58, blue: 0.4, alpha: 1).cgColor

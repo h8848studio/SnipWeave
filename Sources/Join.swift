@@ -108,13 +108,13 @@ struct Join {
     last = image
     rows = Rows(image)
   }
-  mutating func add(_ image: CGImage) -> String {
-    guard image.width == last.width, image.height == last.height else { return "未匹配 · 请往回滚一点" }
+  mutating func add(_ image: CGImage) -> JoinStatus {
+    guard image.width == last.width, image.height == last.height else { return .noMatch }
     let next = Rows(image)
-    guard let d = rows.shift(to: next) else { return "未匹配 · 请往回滚一点" }
-    if d == 0 { return "下滚拼接 · 上滚裁剪" }
+    guard let d = rows.shift(to: next) else { return .noMatch }
+    if d == 0 { return .direction }
     if d < 0 {
-      guard offset > 0 else { return "已到起点，请向下滚动" }
+      guard offset > 0 else { return .start }
       let removed = min(-d, offset)
       if removed == offset {
         // Stop at the original top even when a gesture overshoots it.
@@ -122,19 +122,19 @@ struct Join {
         offset = 0
         last = first
         rows = Rows(first)
-        return "已裁回首屏"
+        return .firstFrame
       }
       // Trim at the same seam as the forward pass. A reversal may land
       // inside any previously appended strip. Commit only on success.
       var kept = strips
       var left = removed
       while left > 0 {
-        guard let end = kept.popLast() else { return "裁剪失败" }
+        guard let end = kept.popLast() else { return .trimFailed }
         if left < end.height {
           guard
             let partial = end.cropping(
               to: CGRect(x: 0, y: 0, width: end.width, height: end.height - left))
-          else { return "裁剪失败" }
+          else { return .trimFailed }
           kept.append(partial)
         }
         left -= end.height
@@ -143,9 +143,9 @@ struct Join {
       offset -= removed
       last = image
       rows = next
-      return "已裁掉 " + String(removed) + " px"
+      return .trimmed(removed)
     }
-    guard (height + d) * image.width < 45_000_000, height + d <= 32000 else { return "已达上限，请完成" }
+    guard (height + d) * image.width < 45_000_000, height + d <= 32000 else { return .limit }
     let seam = last.height * 4 / 5
     func piece(_ frame: CGImage, _ y: Int, _ n: Int) -> CGImage? {
       guard
@@ -158,16 +158,16 @@ struct Join {
         frame, in: CGRect(x: 0, y: n + y - frame.height, width: frame.width, height: frame.height))
       return c.makeImage()
     }
-    guard let strip = piece(image, seam - d, d) else { return "裁剪失败" }
+    guard let strip = piece(image, seam - d, d) else { return .trimFailed }
     if offset == 0 {
-      guard let head = piece(last, 0, seam) else { return "裁剪失败" }
+      guard let head = piece(last, 0, seam) else { return .trimFailed }
       strips.append(head)
     }
     strips.append(strip)
     offset += d
     last = image
     rows = next
-    return "已拼接"
+    return .stitched
   }
   // Draw directly into the requested pixel budget. Never build a full-size
   // composite just to display its thumbnail.
@@ -204,5 +204,23 @@ struct Join {
     else { return nil }
     c.draw(tail, in: CGRect(x: 0, y: 0, width: width, height: pixelY))
     return c.makeImage()
+  }
+}
+
+enum JoinStatus: Equatable {
+  case noMatch, direction, start, firstFrame, trimFailed, trimmed(Int), limit, stitched
+
+  var isWarning: Bool { self == .noMatch || self == .trimFailed || self == .limit }
+  var localized: String {
+    switch self {
+    case .noMatch: return L("scroll.noMatch")
+    case .direction: return L("scroll.direction")
+    case .start: return L("scroll.start")
+    case .firstFrame: return L("scroll.firstFrame")
+    case .trimFailed: return L("scroll.trimFailed")
+    case .trimmed(let pixels): return LF("scroll.trimmed", pixels)
+    case .limit: return L("scroll.limit")
+    case .stitched: return L("scroll.stitched")
+    }
   }
 }

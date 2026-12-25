@@ -312,6 +312,39 @@ enum Recognition {
     return output
   }
 
+  typealias Tile = (rect: CGRect, owned: Range<CGFloat>, lines: [Line])
+
+  // Vision can see a row only in the neighbouring crop. Borrow complete
+  // observations from its margin without another Vision request.
+  static func fillSeams(_ tiles: inout [Tile]) {
+    guard tiles.count > 1 else { return }
+    for i in tiles.indices {
+      let tile = tiles[i]
+      var rows = tile.lines
+      for j in [i - 1, i + 1] where tiles.indices.contains(j) {
+        let neighbor = tiles[j]
+        for line in neighbor.lines where !neighbor.owned.contains(line.y) {
+          guard line.box.minY > 2, line.box.maxY < neighbor.rect.height - 2 else { continue }
+          let box = line.box.offsetBy(dx: 0, dy: neighbor.rect.minY - tile.rect.minY)
+          guard tile.owned.contains(box.midY) else { continue }
+          func matches(_ other: Line, _ target: CGRect) -> Bool {
+            abs(other.y - target.midY) < max(other.box.height, target.height) * 0.55 &&
+              other.box.intersection(target).width > 0
+          }
+          guard !rows.contains(where: { tile.owned.contains($0.y) && matches($0, box) }),
+                !neighbor.lines.contains(where: { neighbor.owned.contains($0.y) && matches($0, line.box) })
+          else { continue }
+          let index = rows.firstIndex {
+            abs($0.y - box.midY) < min($0.box.height, box.height) * 0.45
+              ? $0.box.minX > box.minX : $0.y > box.midY
+          } ?? rows.count
+          rows.insert(Line(text: line.text, box: box), at: index)
+        }
+      }
+      tiles[i].lines = rows
+    }
+  }
+
   enum Progress: Sendable {
     case scanning(Int, Int)
     case preview(String)
@@ -326,7 +359,7 @@ enum Recognition {
     let step = qr ? 1600 : 1800
     let margin = qr ? 500 : 160
     let count = (image.height + step - 1) / step
-    var tiles: [(rect: CGRect, owned: Range<CGFloat>, lines: [Line])] = []
+    var tiles: [Tile] = []
     // Keep only observations between passes, not cropped image buffers.
     for top in stride(from: 0, to: image.height, by: step) {
       try Task.checkCancellation()
@@ -355,7 +388,8 @@ enum Recognition {
       return (payload, payload)
     }
     try Task.checkCancellation()
-    if let progress, !original.isEmpty {
+    fillSeams(&tiles)
+    if let progress, tiles.contains(where: { !$0.lines.isEmpty }) {
       let draft = tiles.flatMap { tile in
         joinFields(tile.lines).filter { tile.owned.contains($0.y) }.map { corrected($0.text) }
       }.joined(separator: "\n")

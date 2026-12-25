@@ -109,8 +109,9 @@ struct Join {
     rows = Rows(image)
   }
   mutating func add(_ image: CGImage) -> String {
+    guard image.width == last.width, image.height == last.height else { return "未匹配 · 请往回滚一点" }
     let next = Rows(image)
-    guard image.width == last.width, let d = rows.shift(to: next) else { return "未匹配 · 请往回滚一点" }
+    guard let d = rows.shift(to: next) else { return "未匹配 · 请往回滚一点" }
     if d == 0 { return "下滚拼接 · 上滚裁剪" }
     if d < 0 {
       guard offset > 0 else { return "已到起点，请向下滚动" }

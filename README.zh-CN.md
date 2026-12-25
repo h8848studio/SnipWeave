@@ -2,7 +2,7 @@
 <h1 align="center">SnipWeave</h1>
 <p align="center"><strong>长截图多截了一段？往回滚就能裁掉。</strong><br>原生 Mac 截图工具 · 原地标注 · 双击复制 · 本地文字识别</p>
 
-<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.4"><strong>下载预览版 v0.9.4 与校验文件</strong></a> · <a href="README.md">English</a> · <a href="docs/Guide.zh-CN.md">使用指南</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.5"><strong>下载预览版 v0.9.5 与校验文件</strong></a> · <a href="README.md">English</a> · <a href="docs/Guide.zh-CN.md">使用指南</a> · <a href="LICENSE">MIT</a></p>
 
 ![手动向下滚动，预览从 420 增至 1380 像素；往回滚动，橙框表示裁剪至 1060 像素](docs/demos/scroll.gif)
 
@@ -17,9 +17,9 @@
 
 ## 快速开始
 
-**v0.9.4：识别出文字就能复制。** 框选后按字母 **O**，可以直接复制初步结果，也可以等 SnipWeave 检查漏行。最终结果与首次识别不同时，勾选「显示原始识别」即可对照。重要数字和网址请再与截图核对。
+**v0.9.5：连续标注时，工具栏不再反复闪烁。** 只有工具栏挡住选区、笔迹靠近时，它才会临时避让。长截图取帧失败会自动重试两次；如果仍然中断，可点「结束并编辑」保留已截内容。
 
-普通截图时，拖动选区就开始加载工具栏。OCR 在本机用示例文字预热，不需要截取屏幕。
+**长图 OCR** 会利用分块重叠区域补回漏行。框选后按字母 **O**，可以直接复制初步结果，也可以等 SnipWeave 检查漏行。最终结果与首次识别不同时，勾选「显示原始识别」即可对照。重要数字和网址请再与截图核对。
 
 **仅支持 Apple 芯片（M1 及后续机型，ARM64）和 macOS 14 及以上版本。** 预览版未经 Apple 公证，系统可能阻止打开。
 

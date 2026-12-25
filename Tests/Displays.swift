@@ -3,6 +3,24 @@ import AppKit
 // Exercise both directions on connected screens without capturing any desktop pixels.
 // Invisible, mouse-transparent surfaces receive events only through direct test calls.
 func testDisplays(_ image: CGImage) {
+  // Simulate a display change while a scroll frame is still in flight.
+  let session = App()
+  session.panel = NSPanel(contentRect: CGRect(x: -99999, y: -99999, width: 460, height: 46),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+  session.status = NSTextField(labelWithString: "")
+  session.join = Join(image)
+  let key = session.token
+  let change = Notification(name: NSApplication.didChangeScreenParametersNotification)
+  session.applicationDidChangeScreenParameters(change)
+  precondition(session.token != key && session.panel != nil && session.join?.height == image.height)
+  precondition(session.status.stringValue == L("采集中断，可编辑已截内容"))
+  if let display = session.screen { precondition(display.visibleFrame.contains(session.panel!.frame)) }
+  session.cancel()
+  precondition(session.join == nil && session.panel == nil)
+  session.busy = true
+  session.applicationDidChangeScreenParameters(change)
+  precondition(!session.busy)
+  print("PASS interrupted capture retains pixels and clears stale requests")
   let screens = NSScreen.screens
   guard let first = screens.first, let second = screens.dropFirst().first else {
     print("SKIP cross-display routing: one screen")

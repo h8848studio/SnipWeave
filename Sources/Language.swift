@@ -89,6 +89,8 @@ enum UILanguage {
     "屏幕录制权限…":"Screen Recording…","重新注册":"Retry Shortcuts","开始截图":"Capture","（未注册）":" (unavailable)",
     "屏幕取色 · 复制 HEX":"Pick Screen Color · Copy HEX","偏好设置…":"Settings…","使用指南":"Quick Guide",
     "重新注册快捷键":"Re-register Shortcuts","登录时启动":"Launch at Login","退出 SnipWeave":"Quit SnipWeave",
+    "取帧失败，正在重试…":"Capture failed. Retrying…",
+    "采集中断，可编辑已截内容":"Stopped. Edit captured portion.",
     "未找到当前显示器":"Display not found.","准备中…":"Preparing…","结束并编辑":"Finish & Edit","正在完成…":"Finishing…",
     "无法合成长图，请重试":"Stitching failed. Try again."
   ]

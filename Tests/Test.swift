@@ -4,6 +4,21 @@ import CoreImage
 import Foundation
 
 func testJoin() {
+  // The only observation of each seam row came from the opposite crop.
+  func row(_ text: String, _ y: CGFloat) -> Recognition.Line {
+    .init(text: text, box: CGRect(x: 10, y: y - 10, width: 120, height: 20))
+  }
+  var tiles: [Recognition.Tile] = [
+    (CGRect(x: 0, y: 0, width: 300, height: 1960), 0..<1800,
+     [row("first", 1700), row("after", 1830), row("clipped", 1952)]),
+    (CGRect(x: 0, y: 1640, width: 300, height: 1960), 160..<1960,
+     [row("first", 61), row("before", 130), row("last", 230)])
+  ]
+  for _ in 0..<2 {
+    Recognition.fillSeams(&tiles)
+    let text = tiles.flatMap { tile in tile.lines.filter { tile.owned.contains($0.y) }.map { $0.text } }
+    precondition(text == ["first", "before", "after", "last"])
+  }
   // A straddling window must keep its front-to-back order on either display.
   let rects = [CGRect(x: -80, y: 30, width: 160, height: 60),
                CGRect(x: -200, y: 0, width: 200, height: 100)]
@@ -26,6 +41,10 @@ func testJoin() {
     precondition(j.height == 600 + n)
   }
   precondition(Rows(j.finish()!).data == Rows(im).data)
+  for size in [CGSize(width: 239, height: 600), CGSize(width: 240, height: 599)] {
+    let message = j.add(im.cropping(to: CGRect(origin: .zero, size: size))!)
+    precondition(message.contains("未匹配") && Rows(j.finish()!).data == Rows(im).data)
+  }
   for n in [537, 310, 310, 265, 300, 1, 0, 175, 409, 600, 240, 0] {
     let msg = j.add(part(n))
     print(msg, j.height)
@@ -158,6 +177,42 @@ func testRender() {
   precondition(v.bar.arrangedSubviews.count == buttonCount)
   print("Toolbar", v.bar.frame)
   precondition(v.bar.frame.width > 400)
+  func gesture(_ type: NSEvent.EventType, _ p: CGPoint, hidden: Bool) {
+    let event = NSEvent.mouseEvent(with: type, location: v.convert(p, to: nil),
+      modifierFlags: [], timestamp: 0, windowNumber: surface.windowNumber, context: nil,
+      eventNumber: 1, clickCount: 1, pressure: 1)!
+    switch type {
+    case .leftMouseDown: v.mouseDown(with: event)
+    case .leftMouseDragged: v.mouseDragged(with: event)
+    default: v.mouseUp(with: event)
+    }
+    precondition(v.bar.isHidden == hidden)
+  }
+  let savedRegion = v.region
+  let center = CGPoint(x: 240, y: 180)
+  for tool in ["画笔", "箭头", "马赛克", "矩形"] {
+    v.tool = tool
+    gesture(.leftMouseDown, center, hidden: false)
+    gesture(.leftMouseDragged, CGPoint(x: 240, y: 298), hidden: false)
+    gesture(.leftMouseUp, CGPoint(x: 240, y: 298), hidden: false)
+  }
+  v.region = v.bounds
+  v.toolbar()
+  v.tool = "画笔"
+  let edge = v.bar.frame.minY
+  gesture(.leftMouseDown, center, hidden: false)
+  gesture(.leftMouseDragged, CGPoint(x: 240, y: edge - 8), hidden: true)
+  gesture(.leftMouseDragged, CGPoint(x: 240, y: edge - 20), hidden: true)
+  gesture(.leftMouseDragged, center, hidden: false)
+  gesture(.leftMouseDragged, CGPoint(x: 240, y: edge + 1), hidden: true)
+  gesture(.leftMouseUp, CGPoint(x: 240, y: edge + 1), hidden: false)
+  v.region = savedRegion
+  v.toolbar()
+  gesture(.leftMouseDown, v.handles[0], hidden: true)
+  gesture(.leftMouseUp, v.handles[0], hidden: false)
+  v.marks = []
+  v.tool = ""
+  print("PASS stable toolbar, overlap avoidance, resize and release")
   let original = v.render()!
   precondition(original.width == 1200 && original.height == 400)
   let data = Rows(original).data
@@ -190,6 +245,7 @@ func testRender() {
       case .leftMouseDragged: doc.mouseDragged(with: event)
       default: doc.mouseUp(with: event)
       }
+      precondition(!doc.bar.isHidden)
     }
     if drawing { precondition(doc.marks.last?.pts.first == a && doc.marks.last?.pts.last == b) }
   }

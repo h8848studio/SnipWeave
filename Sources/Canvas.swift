@@ -281,8 +281,22 @@ class Canvas: NSView {
       future = []
       tool = ""
     }
-    if toolsReady && !stitched { bar.isHidden = true }
+    if toolsReady && !stitched {
+      if mode == "new" || mode == "move" || mode == "resize" {
+        bar.isHidden = true
+      } else if mode == "draw" {
+        avoidStroke(at: p)
+      }
+    }
     needsDisplay = true
+  }
+  private func avoidStroke(at point: CGPoint) {
+    // Long shots have a fixed toolbar outside the scroll viewport.
+    guard !stitched, toolsReady, region.intersects(bar.frame) else { return }
+    // A wider exit margin avoids flickering along the edge of the bar.
+    let margin: CGFloat = bar.isHidden ? 32 : 16
+    let hide = bar.frame.insetBy(dx: -margin, dy: -margin).contains(point)
+    if hide != bar.isHidden { bar.isHidden = hide }
   }
   override func mouseDragged(with e: NSEvent) {
     let p = point(e)
@@ -303,6 +317,7 @@ class Canvas: NSView {
       region = box(a, b)
     case "translate", "stretch": transformObject(p)
     case "draw":
+      avoidStroke(at: p)
       guard !marks.isEmpty else { return }
       let i = marks.count - 1
       if marks[i].pts.count > 1 && !["画笔", "荧光笔"].contains(tool) {

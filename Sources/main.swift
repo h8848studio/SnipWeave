@@ -18,9 +18,11 @@ class App: NSObject, NSApplicationDelegate {
   var border: NSPanel?
   private var preview: NSPanel?
   private var finishRequested = false
+  private var samplingStopped = false
   private func closeHUD() {
     preview?.orderOut(nil)
     preview = nil
+    samplingStopped = false
     finishRequested = false
     panel?.orderOut(nil)
     panel = nil
@@ -52,6 +54,9 @@ class App: NSObject, NSApplicationDelegate {
   var status: NSTextField!
   var previous: NSRunningApplication?
   func applicationDidFinishLaunching(_ notification: Notification) {
+    NSWorkspace.shared.notificationCenter.addObserver(
+      self, selector: #selector(invalidateDisplays(_:)), name: NSWorkspace.didWakeNotification,
+      object: nil)
     if let icon = NSImage(named: "SnipWeaveBlue") { NSApp.applicationIconImage = icon }
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     item.button?.image = snipWeaveMenuIcon()
@@ -195,8 +200,17 @@ class App: NSObject, NSApplicationDelegate {
   private var displayFilters = [CGDirectDisplayID: SCContentFilter]()
 
   func applicationDidChangeScreenParameters(_ notification: Notification) {
+    invalidateDisplays(notification)
+  }
+
+  @objc private func invalidateDisplays(_ notification: Notification) {
     displayFilters.removeAll()
-    if !candidates.isEmpty || panel != nil || (busy && window == nil) { cancel() }
+    if panel != nil && join != nil {
+      token += 1 // Discard late frames from the old display configuration.
+      pauseScroll()
+    } else if !candidates.isEmpty || panel != nil || (busy && window == nil) {
+      cancel()
+    }
   }
 
   func begin(_ long: Bool, dismissMenu: Bool = false) {
@@ -211,7 +225,7 @@ class App: NSObject, NSApplicationDelegate {
     previous = NSWorkspace.shared.frontmostApplication
     let generation = token
     Task { @MainActor in
-      defer { busy = false }
+      defer { if generation == token { busy = false } }
       do {
         // Only menu actions need time for the system menu to disappear.
         if dismissMenu {
@@ -264,7 +278,8 @@ class App: NSObject, NSApplicationDelegate {
             w.acceptsMouseMovedEvents = true
             surfaces.append(w)
           }
-          if !long, let current = try await discovery.value {
+          // A failed window lookup must not discard successful area snapshots.
+          if !long, let current = try? await discovery.value {
             targets = visibleWindowRects(allowed: Set(current.windows.map { $0.windowID }))
           }
           var results = [Int: CGImage]()
@@ -308,6 +323,7 @@ class App: NSObject, NSApplicationDelegate {
   }
   @objc func cancel() {
     token += 1
+    busy = false
     closeHUD()
     dismissCandidates(except: window)
     window?.orderOut(nil)
@@ -377,11 +393,13 @@ class App: NSObject, NSApplicationDelegate {
     preview = hud
     let key = token
     Task { @MainActor in
+      var failures = 0
       while token == key {
         do {
           let finalSample = finishRequested
           let im = try await frame(f, r, scale: scale)
           guard token == key else { return }
+          failures = 0
           let old = join
           let (updated, msg, thumb) = await Task.detached(priority: .userInitiated) {
             () -> (Join, String, CGImage?) in
@@ -406,11 +424,17 @@ class App: NSObject, NSApplicationDelegate {
           }
           if !finishRequested { try await Task.sleep(nanoseconds: 100_000_000) }
         } catch {
-          if token == key {
-            if finishRequested && join != nil {
-              openEditor()
-              return
-            }
+          guard token == key else { return }
+          failures += 1
+          if !finishRequested && failures <= 2 && !Task.isCancelled {
+            status.stringValue = L("取帧失败，正在重试…")
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            continue
+          }
+          displayFilters.removeAll()
+          if join != nil {
+            pauseScroll()
+          } else {
             cancel()
             alert(error.localizedDescription)
           }
@@ -419,13 +443,35 @@ class App: NSObject, NSApplicationDelegate {
       }
     }
   }
+  private func pauseScroll() {
+    samplingStopped = true
+    border?.orderOut(nil)
+    preview?.orderOut(nil)
+    // The original display may have been unplugged while we were sampling.
+    let number = NSDeviceDescriptionKey("NSScreenNumber")
+    let id = screen?.deviceDescription[number] as? NSNumber
+    if let target = NSScreen.screens.first(where: { ($0.deviceDescription[number] as? NSNumber) == id })
+        ?? NSScreen.main ?? NSScreen.screens.first {
+      screen = target
+      if let panel, !target.visibleFrame.contains(panel.frame) {
+        panel.setFrameOrigin(CGPoint(x: target.visibleFrame.midX - panel.frame.width / 2,
+                                    y: target.visibleFrame.midY - panel.frame.height / 2))
+      }
+    }
+    status.textColor = .systemOrange
+    status.stringValue = L("采集中断，可编辑已截内容")
+    if finishRequested { openEditor() }
+  }
   @objc func done() {
+    guard panel != nil else { return }
+    if samplingStopped { openEditor(); return }
     // Finish on a fresh sample, not the last frame before the click.
     finishRequested = true
     status.stringValue = L("正在完成…")
   }
   private func openEditor() {
     guard let im = join?.finish() else {
+      samplingStopped = true
       finishRequested = false
       status.stringValue = L("无法合成长图，请重试")
       return

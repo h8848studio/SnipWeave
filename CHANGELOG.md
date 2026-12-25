@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.5 — Public preview
+
+- Keep the annotation toolbar visible while drawing. Move it out of the
+  way temporarily when it overlaps the selection and a stroke comes close.
+- Retry transient scrolling capture failures twice. If sampling stops, keep
+  the captured portion available for editing instead of discarding it.
+- Invalidate display filters on wake. Keep area selection available when
+  only window discovery fails, and relocate interrupted scroll controls
+  to a connected screen.
+- Recover missing OCR rows from overlapping long-image tiles without
+  another Vision pass.
+
 ## 0.9.4 — Public preview
 
 - Warm up on-device OCR in the background using synthetic text, prefer CPU

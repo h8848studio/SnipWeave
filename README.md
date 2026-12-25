@@ -2,7 +2,7 @@
 <h1 align="center">SnipWeave</h1>
 <p align="center"><strong>Scrolled too far? Scroll back to trim.</strong><br>A native Mac screenshot tool with inline annotation, double-click copy and on-device OCR.</p>
 
-<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.4"><strong>Download v0.9.4 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.5"><strong>Download v0.9.5 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
 
 ![Scroll down to extend a 420 px capture to 1,380 px, then back up to trim it to 1,060 px](docs/demos/scroll.gif)
 
@@ -17,9 +17,9 @@
 
 ## Try it
 
-**New in v0.9.4: copy text before the scan finishes.** Select an area and press **O**. Copy the first result immediately, or wait while SnipWeave checks for skipped lines. If the result changes, choose **Show original** to compare it with the first OCR pass. Check numbers and URLs against the screenshot before using them.
+**New in v0.9.5:** The toolbar stays visible while you draw unless it covers the selection and your stroke comes close. If scrolling capture stops after two retries, choose **Finish & Edit** to keep what you captured.
 
-The toolbar now starts loading while you drag. OCR warms up locally with sample text, not a screenshot.
+**Long-image OCR** now checks overlapping sections for missed lines. Select an area and press **O**. Copy the first result immediately, or wait while SnipWeave checks for skipped lines. If the result changes, choose **Show original** to compare it with the first OCR pass. Check numbers and URLs against the screenshot before using them.
 
 **Apple silicon only (M1 or later, ARM64) · macOS 14+.** Apple has not notarized this preview, so macOS may block it.
 

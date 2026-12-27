@@ -18,6 +18,111 @@ struct Rows {
     }
     data = buf
   }
+  // For sparse pages, sampling every nth row can miss all the text. Keep
+  // only vertical edges; bail out early on dense pages for the regular matcher.
+  private func sparseEdges(in range: Range<Int>) -> [Int]? {
+    var edges = [Int]()
+    for y in range {
+      var strength = 0
+      for x in 4..<60 {
+        let k = y * 64 + x
+        strength += abs(Int(data[k]) - Int(data[k + 64]))
+        if strength >= 96 {
+          edges.append(y)
+          if edges.count > min(128, h / 10) { return nil }
+          break
+        }
+      }
+    }
+    return edges
+  }
+
+  private func edgeShift(_ next: Rows, from a: [Int], to b: [Int],
+                         within range: Range<Int>, limit: Int) -> Int? {
+    guard a.count >= 4, b.count >= 4 else { return nil }
+    var votes = [Int: Int]()
+    for i in a {
+      for j in b where abs(i - j) <= limit {
+        var error = 0, strength = 0
+        for x in 4..<60 {
+          let u = i * 64 + x, v = j * 64 + x
+          let da = Int(data[u]) - Int(data[u + 64])
+          let db = Int(next.data[v]) - Int(next.data[v + 64])
+          error += abs(da - db)
+          strength += abs(da) + abs(db)
+        }
+        if error * 20 < strength { votes[i - j, default: 0] += 1 }
+      }
+    }
+    var best = 0.0, second = 0.0, shift = 0
+    for (d, count) in votes where count >= 4 {
+      let left = a.filter { range.contains($0 - d) }
+      let right = b.filter { range.contains($0 + d) }
+      guard left.last! - left.first! >= 16 else { continue }
+      let score = Double(count * 2) / Double(left.count + right.count)
+      if score > best {
+        second = best
+        best = score
+        shift = d
+      } else {
+        second = max(second, score)
+      }
+    }
+    // Reject ambiguous repeated rows rather than inventing extra content.
+    return best >= 0.8 && best - second > 0.1 ? shift : nil
+  }
+
+  // Recovery path: vote on vertical motion with distinctive row fragments.
+  // A changed badge or a small loading region should not spoil the whole row.
+  // Ignore repeated fragments in either image and verify on a separate grid.
+  private func recoverShift(_ next: Rows, top: Int, bottom: Int) -> Int? {
+    let limit = min(h * 3 / 4, h * 4 / 5 - top, h - top - bottom - h / 6)
+    let range = top..<(h - bottom - 1)
+    func anchors(_ image: Rows) -> [UInt64: Int] {
+      var index = [UInt64: Int]()
+      for y in range {
+        for lane in 0..<4 {
+          let start = y * 64 + 4 + lane * 14
+          var key = UInt64(lane), contrast = 0
+          for x in stride(from: start, to: start + 14, by: 2) {
+            let pixel = Int(image.data[x])
+            contrast += abs(pixel - Int(image.data[x + 64]))
+            key = (key << 8) | UInt64(pixel >> 2)
+          }
+          if contrast >= 20 { index[key] = index[key] == nil ? y : -1 }
+        }
+      }
+      return index
+    }
+    let a = anchors(self), b = anchors(next)
+    var votes = [Int: Int]()
+    for (key, y) in a where y >= 0 {
+      guard let z = b[key], z >= 0, abs(y - z) <= limit else { continue }
+      votes[y - z, default: 0] += 1
+    }
+    guard let (d, count) = votes.max(by: { $0.value < $1.value }), count >= 12,
+          !votes.contains(where: { $0.key != d && $0.value * 2 >= count }) else { return nil }
+    var good = 0, total = 0, matchedRows = 0, lanes = 0
+    for y in (range.lowerBound + max(0, -d))..<(range.upperBound - max(0, d)) {
+      var detail = 0
+      for x in stride(from: 5, to: 60, by: 2) {
+        let u = (y + d) * 64 + x, v = y * 64 + x
+        total += 1
+        guard abs(Int(data[u]) - Int(next.data[v])) <= 4 else { continue }
+        good += 1
+        if abs(Int(data[u]) - Int(data[u + 64])) > 4,
+           abs(Int(data[u + 64]) - Int(next.data[v + 64])) <= 4 {
+          lanes |= 1 << ((x - 4) / 14)
+          detail += 1
+        }
+      }
+      if detail >= 2 { matchedRows += 1 }
+    }
+    guard lanes.nonzeroBitCount >= 3, matchedRows >= max(8, h / 80),
+          good * 4 >= total * 3 else { return nil }
+    return d
+  }
+
   func shift(to next: Rows) -> Int? {
     guard next.h == h, h >= 100 else { return nil }
     if data == next.data { return 0 }
@@ -32,13 +137,24 @@ struct Rows {
           let k = y * 64 + x
           if abs(Int(data[k]) - Int(next.data[k])) > 3 { changed += 1 }
         }
-        if changed >= 3 { return max(h / 9, i) }
+        if changed >= 3 { return i }
       }
       return h / 5
     }
-    let top = fixedEdge(bottom: false)
-    let bottom = fixedEdge(bottom: true)
+    let top = fixedEdge(bottom: false), bottom = fixedEdge(bottom: true)
+    if let d = regularShift(next, top: max(h / 9, top), bottom: max(h / 9, bottom)) {
+      return d
+    }
+    // Preserve the splice at 80%: a larger step must still clear fixed UI.
+    return recoverShift(next, top: max(h / 40, top), bottom: max(h / 40, bottom))
+  }
+
+  private func regularShift(_ next: Rows, top: Int, bottom: Int) -> Int? {
     let maxShift = min(h * 3 / 5, h - top - bottom - h / 8)
+    let interior = top..<(h - bottom - 1)
+    if let a = sparseEdges(in: interior), let b = next.sparseEdges(in: interior) {
+      return edgeShift(next, from: a, to: b, within: interior, limit: maxShift)
+    }
     var best = Double.infinity
     var second = best
     var result = 0
@@ -103,6 +219,34 @@ struct Join {
   var strips = [CGImage]()
   var offset = 0
   var height: Int { offset + last.height }
+
+  // One snapshot per uninterrupted reversal. CGImages and array storage
+  // are shared, not a second full-size render of the stitched image.
+  private struct Snapshot {
+    let last: CGImage
+    let rows: Rows
+    let strips: [CGImage]
+    let offset: Int
+  }
+  private var beforeTrim: Snapshot?
+  var canUndoTrim: Bool { beforeTrim != nil }
+
+  private mutating func checkpointTrim() {
+    if beforeTrim == nil {
+      beforeTrim = Snapshot(last: last, rows: rows, strips: strips, offset: offset)
+    }
+  }
+
+  @discardableResult mutating func undoTrim() -> Bool {
+    guard let saved = beforeTrim else { return false }
+    last = saved.last
+    rows = saved.rows
+    strips = saved.strips
+    offset = saved.offset
+    beforeTrim = nil
+    return true
+  }
+
   init(_ image: CGImage) {
     first = image
     last = image
@@ -118,6 +262,7 @@ struct Join {
       let removed = min(-d, offset)
       if removed == offset {
         // Stop at the original top even when a gesture overshoots it.
+        checkpointTrim()
         strips.removeAll()
         offset = 0
         last = first
@@ -139,6 +284,7 @@ struct Join {
         }
         left -= end.height
       }
+      checkpointTrim()
       strips = kept
       offset -= removed
       last = image
@@ -163,6 +309,7 @@ struct Join {
       guard let head = piece(last, 0, seam) else { return .trimFailed }
       strips.append(head)
     }
+    beforeTrim = nil
     strips.append(strip)
     offset += d
     last = image

@@ -6,6 +6,7 @@ struct Mark {
   var color: NSColor
   var text = ""
   var width: CGFloat = 3
+  var mosaic: MosaicStyle = .blocks
 }
 func box(_ a: CGPoint, _ b: CGPoint) -> CGRect {
   CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
@@ -21,6 +22,14 @@ class Canvas: NSView {
   var mode = "", handle = -1
   var decoration = Backdrop.stored
   let stitched: Bool
+  var mosaicStyle: MosaicStyle = .blocks
+  var mosaicBar: GlassBar?
+  lazy var frostCache: NSCache<NSValue, CGImage> = {
+    let cache = NSCache<NSValue, CGImage>()
+    cache.totalCostLimit = 8 * 1024 * 1024
+    cache.countLimit = 24
+    return cache
+  }()
   lazy var bar = GlassBar()
   lazy var palette: GlassBar = {
     let view = GlassBar()
@@ -81,6 +90,7 @@ class Canvas: NSView {
   @objc func action(_ b: NSButton) {
     commit()
     let t = b.identifier!.rawValue
+    mosaicBar?.isHidden = true
     if t != "tool.style" { palette.isHidden = true }
     switch t {
     case "tool.ocr", "tool.qr":
@@ -103,6 +113,10 @@ class Canvas: NSView {
     case "tool.undo": changeHistory(false)
     case "tool.redo": changeHistory(true)
     case "tool.style": togglePalette()
+    case "tool.pixelate":
+      selected = nil
+      tool = t
+      showMosaicChoices()
     default:
       selected = nil
       tool = !stitched && tool == t ? "" : t
@@ -111,6 +125,11 @@ class Canvas: NSView {
     window?.makeFirstResponder(self)
     toolbar()
     needsDisplay = true
+  }
+  // The display snapshot predates every selection overlay. Never sample
+  // the animated transition from the selection surface as the first strip.
+  func scrollSeed() -> CGImage? {
+    image.cropping(to: region.applying(CGAffineTransform(scaleX: factor, y: factor)))
   }
   func scroll() {
     guard region.height >= 120, region.width >= 80 else {
@@ -121,7 +140,11 @@ class Canvas: NSView {
       alert(L("scroll.undoFirst"))
       return
     }
-    app.scroll(region)
+    guard let seed = scrollSeed() else {
+      alert(L("scroll.failed"))
+      return
+    }
+    app.scroll(region, firstFrame: seed)
   }
   func commit() {
     guard let field = input else { return }
@@ -153,7 +176,8 @@ class Canvas: NSView {
   override func keyDown(with e: NSEvent) {
     switch e.keyCode {
     case 53:
-      if toolsReady && !palette.isHidden {
+      if toolsReady && (!palette.isHidden || mosaicBar?.isHidden == false) {
+        mosaicBar?.isHidden = true
         palette.isHidden = true
         toolbar()
       } else if selected != nil {
@@ -171,6 +195,7 @@ class Canvas: NSView {
     case 51, 117: deleteSelection()
     case 6 where e.modifierFlags.contains(.command): changeHistory(e.modifierFlags.contains(.shift))
     case 9 where !e.modifierFlags.contains(.command):
+      mosaicBar?.isHidden = true
       tool = "tool.select"
       toolbar()
     case 8 where e.modifierFlags.contains(.command): finish(false)
@@ -198,7 +223,7 @@ class Canvas: NSView {
     if let surface = window as? Surface, !stitched { app.choose(surface) }
     commit()
     let p = point(e)
-    if toolsReady { palette.isHidden = true }
+    if toolsReady { palette.isHidden = true; mosaicBar?.isHidden = true }
     didTransform = false
     original = nil
     start = p
@@ -258,7 +283,7 @@ class Canvas: NSView {
       mode = "number"
     } else if region.contains(p) && !tool.isEmpty {
       mode = "draw"
-      marks.append(Mark(tool: tool, pts: [p], color: color, width: thickness))
+      marks.append(Mark(tool: tool, pts: [p], color: color, width: thickness, mosaic: mosaicStyle))
     } else if stitched {
       mode = "idle"
       return
@@ -405,26 +430,8 @@ class Canvas: NSView {
         path.move(to: a)
         for pt in m.pts { path.line(to: pt) }
       case "tool.pixelate":
-        let clip = r.intersection(region)
-        if clip.isEmpty { continue }
-        let k = factor
-        guard
-          let crop = image.cropping(
-            to: CGRect(
-              x: clip.minX * k, y: clip.minY * k, width: clip.width * k, height: clip.height * k)),
-          let c = CGContext(
-            data: nil, width: max(1, Int(clip.width / 12)), height: max(1, Int(clip.height / 12)),
-            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { continue }
-        c.draw(crop, in: CGRect(x: 0, y: 0, width: c.width, height: c.height))
-        if let pix = c.makeImage() {
-          NSGraphicsContext.saveGraphicsState()
-          NSGraphicsContext.current?.imageInterpolation = .none
-          NSImage(cgImage: pix, size: clip.size).draw(
-            in: clip, from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: nil)
-          NSGraphicsContext.restoreGraphicsState()
-        }
+        drawMosaic(m.mosaic, in: r.intersection(region))
+        continue
       default: break
       }
       path.lineWidth = m.tool == "tool.highlight" ? 8 + m.width * 3 : m.width

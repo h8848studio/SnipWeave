@@ -1,5 +1,72 @@
 import AppKit
 
+// Keep the entire stroke outside the source rect, even if the filter is
+// being refreshed. Avoid implicit layer and panel resize animations.
+final class ScrollOutline: NSView {
+  static func frame(around region: CGRect) -> CGRect {
+    region.insetBy(dx: -3, dy: -3)
+  }
+  override func draw(_ dirtyRect: NSRect) {
+    NSColor.systemMint.setStroke()
+    let line = NSBezierPath(rect: bounds.insetBy(dx: 1, dy: 1))
+    line.lineWidth = 2
+    line.stroke()
+  }
+}
+
+// Clicking the controls restores local keyboard handling. Command-Z
+// always stays local; an unfocused page uses ScrollEscape for Esc.
+final class ScrollControls: NSPanel {
+  override var canBecomeKey: Bool { true }
+
+  convenience init() {
+    self.init(contentRect: NSRect(x: 0, y: 0, width: 566, height: 46),
+              styleMask: .borderless, backing: .buffered, defer: false)
+    animationBehavior = .none
+    becomesKeyOnlyIfNeeded = false
+    hidesOnDeactivate = false
+    isReleasedWhenClosed = false
+  }
+
+  private weak var session: App?
+  override func sendEvent(_ event: NSEvent) {
+    if event.type == .keyDown, event.keyCode == 53,
+       event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+       let session, session.panel === self, NSApp.modalWindow == nil {
+      session.cancel()
+      return
+    }
+    if event.type == .leftMouseDown && event.locationInWindow.x < 264 {
+      NSApp.activate(ignoringOtherApps: true)
+      makeKey()
+    }
+    super.sendEvent(event)
+  }
+
+  func addActions(target: App) {
+    session = target
+    let cancel = NSButton(title: L("tool.cancel"), target: target, action: #selector(App.cancel))
+    cancel.keyEquivalent = "\u{1b}"
+    cancel.keyEquivalentModifierMask = []
+    cancel.frame = NSRect(x: 370, y: 7, width: 72, height: 32)
+    contentView?.addSubview(cancel)
+    let done = NSButton(title: L("scroll.finish"), target: target, action: #selector(App.done))
+    done.frame = NSRect(x: 442, y: 7, width: 120, height: 32)
+    contentView?.addSubview(done)
+  }
+
+  func addUndoButton(target: App) -> NSButton {
+    let button = NSButton(title: L("scroll.undoTrim"), target: target, action: #selector(App.undoTrim))
+    button.frame = NSRect(x: 264, y: 7, width: 106, height: 32)
+    button.isEnabled = false
+    button.keyEquivalent = "z"
+    button.keyEquivalentModifierMask = .command
+    button.toolTip = L("scroll.undoHint")
+    contentView?.addSubview(button)
+    return button
+  }
+}
+
 // The HUD never accepts focus or mouse events. The capture filter excludes
 // SnipWeave, including when a full-width selection leaves no outside space.
 final class StripPreview: NSView {

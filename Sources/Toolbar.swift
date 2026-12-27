@@ -107,7 +107,8 @@ extension Canvas {
       if let last, last != idx { bar.divider() }
       last = idx
       let symbol = Self.toolGroups[idx].first { $0.0 == title }!.1
-      bar.button(title, symbol, self, #selector(action(_:)))
+      let button = bar.button(title, symbol, self, #selector(action(_:)))
+      if title == "tool.pixelate" { button.toolTip = L("mosaic.choose") }
     }
     bar.isHidden = true
     addSubview(bar)
@@ -170,6 +171,10 @@ extension Canvas {
       palette.removeFromSuperview()
       host.addSubview(palette)
     }
+    placePalette(palette, in: host)
+    palette.isHidden.toggle()
+  }
+  func placePalette(_ palette: GlassBar, in host: NSView) {
     let s = palette.fittingSize
     let up = bar.frame.minY - s.height - 6
     let down = bar.frame.maxY + 6
@@ -178,7 +183,6 @@ extension Canvas {
     palette.frame = CGRect(
       x: max(0, min(host.bounds.width - s.width, bar.frame.midX - s.width / 2)), y: max(0, y),
       width: s.width, height: s.height)
-    palette.isHidden.toggle()
   }
   func updateButtons() {
     for case let b as NSButton in bar.arrangedSubviews {

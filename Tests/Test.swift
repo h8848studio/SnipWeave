@@ -5,6 +5,8 @@ import CoreImage
 import Foundation
 
 func testJoin() {
+  testSparseRows()
+  testScrollRecovery()
   precondition(captureAccessDenied(NSError(domain: SCStreamErrorDomain, code: -3801)))
   precondition(!captureAccessDenied(NSError(domain: NSURLErrorDomain, code: -3801)))
   precondition(!captureAccessDenied(NSError(domain: SCStreamErrorDomain, code: -3802)))
@@ -49,6 +51,18 @@ func testJoin() {
     let message = j.add(im.cropping(to: CGRect(origin: .zero, size: size))!)
     precondition(message == .noMatch && Rows(j.finish()!).data == Rows(im).data)
   }
+  var undo = j
+  precondition(!undo.undoTrim())
+  for n in [537, 310, 310, 100, 0] { _ = undo.add(part(n)) }
+  precondition(undo.offset == 0 && undo.canUndoTrim && undo.undoTrim())
+  precondition(undo.offset == 600 && Rows(undo.finish()!).data == Rows(im).data)
+  precondition(!undo.undoTrim() && undo.add(part(483)) == .trimmed(117))
+  precondition(undo.add(part(483)) == .direction && undo.canUndoTrim)
+  precondition(undo.add(part(550)) == .stitched && !undo.canUndoTrim)
+  precondition(undo.add(part(465)) == .trimmed(85) && undo.undoTrim())
+  precondition(undo.offset == 550 && undo.add(part(600)) == .stitched)
+  precondition(Rows(undo.finish()!).data == Rows(im).data)
+  print("PASS undo entire reversal, restore first frame, invalidate on new stitch")
   for n in [537, 310, 310, 265, 300, 1, 0, 175, 409, 600, 240, 0] {
     let msg = j.add(part(n))
     print(msg, j.height)
@@ -130,6 +144,9 @@ func testRender() {
   c.fill(CGRect(x: 0, y: 500, width: 1600, height: 500))
   c.setFillColor(gray: 0, alpha: 1)
   c.fill(CGRect(x: 0, y: 0, width: 1600, height: 500))
+  testTrimControls()
+  testScrollSeed(c.makeImage()!)
+  testMosaic(c.makeImage()!)
   testDisplays(c.makeImage()!)
   let preview = StripPreview(frame: CGRect(x: 0, y: 0, width: 160, height: 340))
   let previewWindow = Surface(
@@ -428,6 +445,8 @@ func testRender() {
   v.marks.insert(
     Mark(tool: "tool.pixelate", pts: [CGPoint(x: 263, y: 640), CGPoint(x: 279, y: 660)], color: .black), at: 0
   )
+  precondition(pixel() == "#000000")
+  v.marks[0].mosaic = .frost
   precondition(pixel() == "#000000")
   print("Color and magnifier PASS")
   var shelf = CaptureShelf()

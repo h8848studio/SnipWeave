@@ -77,6 +77,9 @@
 "tool.highlight" = "荧光笔";
 "tool.text" = "文字";
 "tool.number" = "序号";
+"mosaic.blocks" = "像素块";
+"mosaic.frost" = "磨砂玻璃";
+"mosaic.choose" = "选择像素块或磨砂玻璃";
 "tool.pixelate" = "马赛克";
 "tool.magnifier" = "放大镜";
 "tool.style" = "颜色与粗细";
@@ -114,6 +117,10 @@
 "scroll.direction" = "下滚拼接 · 上滚裁剪";
 "scroll.start" = "已到起点，请向下滚动";
 "scroll.firstFrame" = "已裁回首屏";
+"scroll.undoTrim" = "撤销裁剪";
+"scroll.undoHint" = "恢复完整长图并停止采集。也可先点左侧状态文字，再按 ⌘Z。";
+"scroll.restored" = "已恢复完整长图，采集已停止";
+"scroll.savedTrim" = "已停止采集，点「结束并编辑」继续";
 "scroll.trimFailed" = "裁剪失败";
 "scroll.trimmed" = "已裁掉 %ld px";
 "scroll.limit" = "已达上限，请完成";

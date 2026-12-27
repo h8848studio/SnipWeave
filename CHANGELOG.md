@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.7 — Public preview (Build 35)
+
+- Allow Esc while scrolling inside the selection. Release the temporary shortcut when leaving the selection or switching apps.
+- Seed the first strip from the clean display snapshot and draw the border outside the crop.
+- Sample more frequently during motion and verify larger jumps using distinct image fragments.
+- Undo the last continuous upward trim during scrolling capture. Stop sampling
+  on restore to prevent the next frame from trimming the image again.
+- Compare distinctive edges on sparse pages and reject ambiguous motion.
+- Choose pixelation or frosted glass for each mask in both editors.
+- Explain screen capture permission and local processing in both READMEs.
+
 ## 0.9.6 — Public preview (Build 30)
 
 - Move English and Simplified Chinese interface text into language packs.

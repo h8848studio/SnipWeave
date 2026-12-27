@@ -2,7 +2,7 @@
 <h1 align="center">SnipWeave</h1>
 <p align="center"><strong>Scrolled too far? Scroll back to trim.</strong><br>A native Mac screenshot tool with inline annotation, double-click copy and on-device OCR.</p>
 
-<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.6"><strong>Download v0.9.6 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.7"><strong>Download v0.9.7 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
 
 ![Scroll down to extend a 420 px capture to 1,380 px, then back up to trim it to 1,060 px](docs/demos/scroll.gif)
 
@@ -17,7 +17,7 @@
 
 ## Try it
 
-**New in v0.9.6 (Build 30):** If a capture stalls, try your shortcut again after the timeout. Scrolling capture keeps the stitched portion. New English and Simplified Chinese prompts explain how to restore screen recording access.
+**New in v0.9.7 (Build 35):** Undo the last trim while capturing a scrolling page. SnipWeave now handles sparse pages and larger scrolls better, keeps the selection border out of the image, and leaves Esc to the other app when you switch away. Both editors now offer Frosted Glass alongside Pixelate.
 
 **Long-image OCR** now checks overlapping sections for missed lines. Select an area and press **O**. Copy the first result immediately, or wait while SnipWeave checks for skipped lines. If the result changes, choose **Show original** to compare it with the first OCR pass. Check numbers and URLs against the screenshot before using them.
 
@@ -33,9 +33,9 @@ Already installed via Homebrew? Run `brew update && brew upgrade --cask snipweav
 
 **If macOS blocks launch:** Homebrew can finish installing even if macOS cannot verify the app. This is separate from screen recording access. Check the source and SHA-256 before deciding whether to open it. Do not disable Gatekeeper.
 
-### Upgrading from v0.9.5 to v0.9.6
+### Upgrading to v0.9.7
 
-The public v0.9.5 DMG used an ad hoc signature. The v0.9.6 release build uses a fixed, self-signed certificate with the same bundle ID. macOS may ask for screen recording permission again. This is not Developer ID signing or Apple notarization.
+v0.9.7 keeps the bundle ID and fixed self-signed certificate used in v0.9.6. If you’re upgrading from the ad hoc signed v0.9.5 DMG, macOS may ask for screen recording access again. This preview is not signed with an Apple Developer ID or notarized.
 
 1. Save any temporary captures you need, then quit SnipWeave from the menu bar.
 2. **DMG:** replace SnipWeave in Applications and eject the disk image. **Homebrew:** run the upgrade command above instead. Don't use both methods or delete your preferences.
@@ -65,6 +65,10 @@ Quit older copies first. Look for the framed **S** in the menu bar. Grant SnipWe
 
 **Scrolling:** Select just the moving content, excluding fixed bars. Wait for the preview, then scroll down slowly. Scroll back up to trim. Choose **Finish & Edit** to annotate the full image. Repetitive rows, animation, blank areas and fast jumps can cause mismatches. If the height stops growing, scroll back slightly. Check the result before sharing. The limit is 32,000 pixels high or 45 megapixels.
 
+**Esc and Undo Trim:** Press **Esc** to discard the capture while scrolling inside the selection. After switching apps, scroll in the selection again or click the capture bar’s status text to resume using Esc. Scroll up too far? Click **Undo Trim** before scrolling down again, or click the status text on the left of the capture bar and press **⌘Z**. This restores the entire last trim and stops sampling. Click **Finish & Edit** to keep it. In the editor, **⌘Z** still undoes annotations.
+
+**Masks:** Click **Pixelate** to choose **Pixelate** or **Frosted Glass** for the next area. Neither effect securely redacts sensitive information.
+
 **Already have an image?** Choose **Edit Clipboard Image…**. Pin the result above other windows, add a background, or copy the edited image. In **Settings** you can change capture shortcuts, reorder tools, customize backgrounds and choose English, Simplified Chinese or the system default.
 
 ## Saving files
@@ -77,10 +81,12 @@ Quit older copies first. Look for the framed **S** in the menu bar. Grant SnipWe
 
 ## Privacy and limitations
 
+**Why does a screenshot tool need Screen Recording?** macOS requires this permission to read the visible screen, even for one screenshot. On a capture request, SnipWeave takes a still image of each available display so you can select a region. During scrolling capture it samples the selected area to stitch the image. It does not record audio or upload your screenshots. If you copy or save an image, your clipboard or folder sync settings still apply.
+
 - No background update polling. The default build has no repository configured and does not check online. In a configured build, **Check for Updates…** requests the latest stable release from GitHub only when you click it. No image data is included. Downloads and installation are manual.
 - Screen capture, OCR, QR decoding and stitching run on the Mac. SnipWeave does not send screenshots to a server or automatically open decoded links.
 - Clipboard editing reads an image only on request. Copying replaces the current clipboard. Optional history starts off and lives in memory until disabled or the app quits.
-- Window selection captures the **visible rectangle**, not covered content. Pixelation is not secure redaction. Remove sensitive material before sharing.
+- Window selection captures the **visible rectangle**, not covered content. Neither pixelation nor frosted glass is secure redaction. Remove sensitive material before sharing.
 
 ## Development
 

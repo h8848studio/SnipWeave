@@ -23,9 +23,31 @@ class App: NSObject, NSApplicationDelegate {
   var panel: NSPanel?
   var border: NSPanel?
   private var preview: NSPanel?
+  private weak var undoTrimButton: NSButton?
   private var finishRequested = false
   private var samplingStopped = false
+  let scrollEscape = ScrollEscape()
+  func routeHotKey(_ id: EventHotKeyID) -> OSStatus {
+    if id.signature == ScrollEscape.signature {
+      return routeScrollEscape(id, at: NSEvent.mouseLocation,
+                                front: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+    }
+    guard id.signature == 0x534E_4150, id.id == 1 || id.id == 2 else {
+      return OSStatus(eventNotHandledErr)
+    }
+    begin(id.id == 2)
+    return noErr
+  }
+  func routeScrollEscape(_ id: EventHotKeyID, at point: CGPoint, front: pid_t?) -> OSStatus {
+    guard panel != nil, scrollEscape.accepts(id, at: point, front: front) else {
+      return OSStatus(eventNotHandledErr)
+    }
+    cancel()
+    return noErr
+  }
+  func applicationWillTerminate(_ notification: Notification) { scrollEscape.stop() }
   private func closeHUD() {
+    scrollEscape.stop()
     preview?.orderOut(nil)
     preview = nil
     samplingStopped = false
@@ -106,11 +128,10 @@ class App: NSObject, NSApplicationDelegate {
       GetApplicationEventTarget(),
       { _, event, _ in
         var id = EventHotKeyID()
-        GetEventParameter(
+        guard GetEventParameter(
           event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
-          MemoryLayout<EventHotKeyID>.size, nil, &id)
-        if id.signature == 0x534E_4150 { app.begin(id.id == 2) }
-        return noErr
+          MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr else { return OSStatus(eventNotHandledErr) }
+        return app.routeHotKey(id)
       }, 1,
       [
         EventTypeSpec(
@@ -300,6 +321,7 @@ class App: NSObject, NSApplicationDelegate {
 
   // Cache only display filters. Never reuse desktop pixels or window hit-test data.
   private var displayFilters = [CGDirectDisplayID: SCContentFilter]()
+  private var filtersExcludeSelf = false
 
   func applicationDidChangeScreenParameters(_ notification: Notification) {
     invalidateDisplays(notification)
@@ -361,6 +383,7 @@ class App: NSObject, NSApplicationDelegate {
         if refresh {
           guard let content = try await discovery.value, generation == token else { return }
           let excluded = content.applications.filter { $0.processID == getpid() }
+          filtersExcludeSelf = !excluded.isEmpty
           displayFilters.removeAll()
           for display in content.displays {
             displayFilters[display.displayID] = SCContentFilter(
@@ -460,22 +483,18 @@ class App: NSObject, NSApplicationDelegate {
     previous = nil
   }
   private var captureArea = CGRect.zero
-  func scroll(_ r: CGRect) {
-    guard let f = filter else { return }
+  func scroll(_ r: CGRect, firstFrame: CGImage) {
+    guard let initialFilter = filter else { return }
     window?.orderOut(nil)
     window = nil
-    previous?.activate(options: [])
-    let p = NSPanel(
-      contentRect: NSRect(x: 0, y: 0, width: 460, height: 46),
-      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    let p = ScrollControls()
     p.level = .screenSaver
-    p.hidesOnDeactivate = false
     p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     let sf = screen.frame
     let rect = NSRect(x: sf.minX + r.minX, y: sf.maxY - r.maxY, width: r.width, height: r.height)
     captureArea = rect.offsetBy(dx: -sf.minX, dy: -sf.minY)
     let outline = NSPanel(
-      contentRect: rect.insetBy(dx: -2, dy: -2), styleMask: [.borderless, .nonactivatingPanel],
+      contentRect: ScrollOutline.frame(around: rect), styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered, defer: false)
     outline.isOpaque = false
     outline.backgroundColor = .clear
@@ -484,26 +503,27 @@ class App: NSObject, NSApplicationDelegate {
     outline.level = .floating
     outline.hidesOnDeactivate = false
     outline.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-    outline.contentView?.wantsLayer = true
-    outline.contentView?.layer?.borderWidth = 2
-    outline.contentView?.layer?.borderColor = NSColor.systemMint.cgColor
+    outline.animationBehavior = .none
+    outline.contentView = ScrollOutline(frame: CGRect(origin: .zero, size: outline.frame.size))
     border = outline
     outline.orderFrontRegardless()
     let visible = screen.visibleFrame
     let pos = rect.minY > visible.minY + 55 ? rect.minY - 53 : min(visible.maxY - 53, rect.maxY + 6)
     p.setFrameOrigin(
-      NSPoint(x: max(visible.minX, min(visible.maxX - 465, sf.minX + r.minX)), y: pos))
+      NSPoint(x: max(visible.minX, min(visible.maxX - p.frame.width - 5, sf.minX + r.minX)), y: pos))
     status = NSTextField(labelWithString: L("capture.preparing"))
     status.frame = NSRect(x: 12, y: 12, width: 252, height: 22)
     status.font = .systemFont(ofSize: 12, weight: .medium)
     p.contentView?.addSubview(status)
-    for (i, t) in [L("tool.cancel"), L("scroll.finish")].enumerated() {
-      let b = NSButton(title: t, target: self, action: i == 0 ? #selector(cancel) : #selector(done))
-      b.frame = NSRect(x: 264 + i * 72, y: 7, width: i == 0 ? 72 : 120, height: 32)
-      p.contentView?.addSubview(b)
-    }
+    let undo = p.addUndoButton(target: self)
+    undoTrimButton = undo
+    p.addActions(target: self)
     panel = p
-    p.orderFrontRegardless()
+    p.makeKeyAndOrderFront(nil)
+    scrollEscape.start(in: rect.insetBy(dx: -2, dy: -2))
+    scrollEscape.update(at: NSEvent.mouseLocation,
+                        front: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                        interacting: true)
     let previewRect = StripPreview.placement(rect, in: screen.visibleFrame, avoiding: p.frame)
     let hud = NSPanel(
       contentRect: previewRect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
@@ -518,13 +538,43 @@ class App: NSObject, NSApplicationDelegate {
     hud.contentView = miniature
     preview = hud
     let key = token
+    let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
     Task { @MainActor in
-      var failures = 0
+      var liveFilter: SCContentFilter? = filtersExcludeSelf ? initialFilter : nil
+      var failures = 0, stationary = 0
       while token == key {
         do {
-          let finalSample = finishRequested
+          let started = DispatchTime.now().uptimeNanoseconds
+          let finalSample = finishRequested && join != nil
           armDeadline(scroll: true)
-          let im = try await frame(f, r, scale: scale)
+          let im: CGImage
+          if join == nil {
+            im = firstFrame
+          } else {
+            // A menu-bar app may have had no visible windows when the
+            // display filter was cached. Resolve our PID again with the HUD up.
+            if liveFilter == nil {
+              let content = try await SCShareableContent.excludingDesktopWindows(
+                false, onScreenWindowsOnly: false)
+              guard token == key else { return }
+              let owners = content.applications.filter { $0.processID == getpid() }
+              if let display = content.displays.first(where: { $0.displayID == displayID?.uint32Value }) {
+                if !owners.isEmpty {
+                  liveFilter = SCContentFilter(display: display, excludingApplications: owners, exceptingWindows: [])
+                } else {
+                  let ids = Set([outline, p, hud].map { CGWindowID($0.windowNumber) })
+                  let overlays = content.windows.filter { ids.contains($0.windowID) }
+                  liveFilter = SCContentFilter(display: display, excludingWindows: overlays)
+                }
+              }
+            }
+            guard let liveFilter else {
+              displayFilters.removeAll()
+              pauseScroll()
+              return
+            }
+            im = try await frame(liveFilter, r, scale: scale)
+          }
           guard token == key else { return }
           stopDeadline()
           failures = 0
@@ -538,6 +588,7 @@ class App: NSObject, NSApplicationDelegate {
           }.value
           guard token == key else { return }
           join = updated
+          undo.isEnabled = updated.canUndoTrim && !finishRequested
           if let thumb {
             miniature.update(thumb, height: updated.height, visible: im.height)
             if !hud.isVisible { hud.orderFrontRegardless() }
@@ -550,7 +601,14 @@ class App: NSObject, NSApplicationDelegate {
             openEditor()
             return
           }
-          if !finishRequested { try await Task.sleep(nanoseconds: 100_000_000) }
+          // Budget for the whole frame, not a fixed delay after matching.
+          // Back off while stationary, and never queue overlapping snapshots.
+          stationary = (msg == .direction || msg == .noMatch) && old != nil ? stationary + 1 : 0
+          let budget: UInt64 = stationary >= 6 ? 85_000_000 : 33_000_000
+          let elapsed = DispatchTime.now().uptimeNanoseconds - started
+          if !finishRequested && elapsed < budget {
+            try await Task.sleep(nanoseconds: budget - elapsed)
+          }
         } catch {
           guard token == key else { return }
           stopDeadline()
@@ -578,6 +636,27 @@ class App: NSObject, NSApplicationDelegate {
       }
     }
   }
+  @objc func undoTrim() {
+    guard panel != nil, !finishRequested, join?.undoTrim() == true, let restored = join else { return }
+    // The underlying page is still scrolled up. Freeze the restored image,
+    // including against an already queued frame or a final sample on Done.
+    token += 1
+    stopDeadline()
+    samplingStopped = true
+    undoTrimButton?.isEnabled = false
+    if let thumb = restored.thumbnail(), let view = preview?.contentView as? StripPreview {
+      view.update(thumb, height: restored.height, visible: restored.last.height)
+    } else {
+      preview?.orderOut(nil)
+    }
+    status.textColor = .labelColor
+    status.stringValue = "\(restored.height) px · " + L("scroll.restored")
+    let generation = token
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+      guard let self, self.token == generation, self.panel != nil else { return }
+      self.status.stringValue = L("scroll.savedTrim")
+    }
+  }
   private func pauseScroll() {
     stopDeadline()
     samplingStopped = true
@@ -603,6 +682,7 @@ class App: NSObject, NSApplicationDelegate {
     if samplingStopped { openEditor(); return }
     // Finish on a fresh sample, not the last frame before the click.
     finishRequested = true
+    undoTrimButton?.isEnabled = false
     status.stringValue = L("scroll.finishing")
   }
   private func openEditor() {

@@ -2,7 +2,7 @@
 <h1 align="center">SnipWeave</h1>
 <p align="center"><strong>Scrolled too far? Scroll back to trim.</strong><br>A native Mac screenshot tool with inline annotation, double-click copy and on-device OCR.</p>
 
-<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.7"><strong>Download v0.9.7 preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases"><strong>Download preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
 
 ![Scroll down to extend a 420 px capture to 1,380 px, then back up to trim it to 1,060 px](docs/demos/scroll.gif)
 
@@ -17,9 +17,9 @@
 
 ## Try it
 
-**New in v0.9.7 (Build 35):** Undo the last trim while capturing a scrolling page. SnipWeave now handles sparse pages and larger scrolls better, keeps the selection border out of the image, and leaves Esc to the other app when you switch away. Both editors now offer Frosted Glass alongside Pixelate.
+**New in v0.9.8 (Build 54):** Select an area and press **O** to read text on your Mac. No key needed. For Chinese ↔ English translation, configure a vision model in **Settings → AI** and choose **Text Translation**. Only AI OCR and translation send the full selection to your provider.
 
-**Long-image OCR** now checks overlapping sections for missed lines. Select an area and press **O**. Copy the first result immediately, or wait while SnipWeave checks for skipped lines. If the result changes, choose **Show original** to compare it with the first OCR pass. Check numbers and URLs against the screenshot before using them.
+**Long-image OCR** checks overlapping sections for missed lines. Select an area and press **O**. Copy the first result immediately, or wait while SnipWeave checks for skipped lines. If the result changes, choose **Show original text** to compare. **⌘C** copies selected text; with nothing selected it copies everything and closes the capture, just like Return. Check numbers and URLs against the screenshot before using them.
 
 **Apple silicon only (M1 or later, ARM64) · macOS 14+.** Apple has not notarized this preview, so macOS may block it.
 
@@ -33,9 +33,9 @@ Already installed via Homebrew? Run `brew update && brew upgrade --cask snipweav
 
 **If macOS blocks launch:** Homebrew can finish installing even if macOS cannot verify the app. This is separate from screen recording access. Check the source and SHA-256 before deciding whether to open it. Do not disable Gatekeeper.
 
-### Upgrading to v0.9.7
+### Upgrading to v0.9.8
 
-v0.9.7 keeps the bundle ID and fixed self-signed certificate used in v0.9.6. If you’re upgrading from the ad hoc signed v0.9.5 DMG, macOS may ask for screen recording access again. This preview is not signed with an Apple Developer ID or notarized.
+v0.9.8 keeps the bundle ID and fixed self-signed certificate used in v0.9.6 and v0.9.7. You can keep using the existing tools without configuring AI. If you’re upgrading from the ad hoc signed v0.9.5 DMG, macOS may ask for screen recording access again. This preview is not signed with an Apple Developer ID or notarized.
 
 1. Save any temporary captures you need, then quit SnipWeave from the menu bar.
 2. **DMG:** replace SnipWeave in Applications and eject the disk image. **Homebrew:** run the upgrade command above instead. Don't use both methods or delete your preferences.
@@ -79,12 +79,44 @@ Quit older copies first. Look for the framed **S** in the menu bar. Grant SnipWe
 - **JPEG** has adjustable quality and flattens transparent regions onto white.
 - **Lossless WebP** preserves transparency, with a maximum of 16,384 pixels per side. Oversized captures offer PNG instead. This simple encoder favors flat UI areas; photos or gradients may be larger than PNG.
 
+## Optional AI · v0.9.8
+
+**Off by default.** Local OCR needs no key. In **Settings → AI**, enable AI, choose an API format, enter the base URL, a vision-capable model ID and the corresponding API key, then click **Save and activate**.
+
+**Configuration examples** (select a service for its docs; these examples are not a list of tested models)
+
+| Service | API format | Base URL | Example model |
+| --- | --- | --- | --- |
+| [OpenAI](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | OpenAI compatible | `https://api.openai.com/v1` | `gpt-5.4-mini` |
+| [DeepSeek](https://api-docs.deepseek.com/guides/vision/) | OpenAI compatible | `https://api.deepseek.com/v1` | `deepseek-flash` |
+| [Kimi](https://platform.kimi.ai/docs/guide/use-kimi-vision-model) | OpenAI compatible | `https://api.moonshot.ai/v1` | `kimi-k3.1-pro` |
+| [Gemini](https://ai.google.dev/gemini-api/docs/openai) | OpenAI compatible | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-helium` |
+| [Claude](https://platform.claude.com/docs/en/build-with-claude/vision) | Claude compatible | `https://api.anthropic.com/v1` | `claude-opus-5-6` |
+
+Use a model and URL available to your account. Enter just the base URL; SnipWeave appends `/chat/completions` or `/messages`. For example, choose **OpenAI compatible** for DeepSeek and use your DeepSeek key, not an OpenAI account. **Test connection** sends a generated blue square, not a screenshot. The provider may charge for the test.
+
+Press **O** after selecting a region or finishing a scrolling capture. **Text Recognition** starts with **Local OCR**, even after you save a key. Switch to **AI OCR** for this selection, or save **AI OCR** as the default in **Settings → AI**. With that default, opening text recognition sends the selection immediately. If the automatic AI request fails, the panel returns to local OCR.
+
+**Text Translation** detects the source on your Mac. Chinese translates to English, and English to Simplified Chinese. Other supported languages translate into SnipWeave’s interface language. Right-click **Text Translation** to choose a different target for this capture. If the source is unclear or mixed, or matches the target, choose a target before sending. Changing a menu alone makes no request. The panel reuses translations by language pair; click **Translate** for an uncached pair.
+
+AI OCR and translation send the entire rendered selection, including annotations and off-screen parts of a long capture, to the configured service. Large images may be resized or declined. Cancellation cannot recall a sent request. Check important text against the original.
+
+If you tested v0.9.8 before Build 53 and saved keys, macOS may ask once per saved key to allow **SnipWeaveKeychain**, SnipWeave’s bundled Keychain service. After choosing **Always Allow** for that item, you normally won’t need to approve every app update. Authorization alone does not close Settings or send an image.
+
+**Switching services.** Each API format keeps one profile. Switching tabs or testing a connection does not activate a service. Choose **Save and activate** to switch. Saving a different URL under the same format replaces that profile without reusing the old key for the new address. Only use trusted HTTPS endpoints. HTTP is allowed only for keyless loopback connections.
+
+**Keychain.** Keys are stored in this Mac’s Keychain and bound to the API format and endpoint. Saving a new key, switching services or re-enabling AI verifies access without sending a test request. OCR and translation only read the key silently. To renew access, click **Authorize Keychain** in **Settings → AI**. The in-memory cache lasts up to five minutes per endpoint.
+
+**Disable or clear?** Turning AI off keeps your settings. **Clear settings…** turns it off, removes both local keys and resets both profiles. It does not revoke keys at the provider. Check your provider’s image retention and billing policies before use.
+
+[Roadmap](ROADMAP.md)
+
 ## Privacy and limitations
 
-**Why does a screenshot tool need Screen Recording?** macOS requires this permission to read the visible screen, even for one screenshot. On a capture request, SnipWeave takes a still image of each available display so you can select a region. During scrolling capture it samples the selected area to stitch the image. It does not record audio or upload your screenshots. If you copy or save an image, your clipboard or folder sync settings still apply.
+**Why does a screenshot tool need Screen Recording?** macOS requires this permission to read the visible screen, even for one screenshot. On a capture request, SnipWeave takes a still image of each available display so you can select a region. During scrolling capture it samples the selected area to stitch the image. It does not record audio. Only AI OCR (including when set as the default) and translation send the selection to your provider. If you copy or save an image, your clipboard or folder sync settings still apply.
 
 - No background update polling. The default build has no repository configured and does not check online. In a configured build, **Check for Updates…** requests the latest stable release from GitHub only when you click it. No image data is included. Downloads and installation are manual.
-- Screen capture, OCR, QR decoding and stitching run on the Mac. SnipWeave does not send screenshots to a server or automatically open decoded links.
+- Screen capture, Apple Vision OCR, QR decoding and stitching run on the Mac. Decoded links do not open automatically.
 - Clipboard editing reads an image only on request. Copying replaces the current clipboard. Optional history starts off and lives in memory until disabled or the app quits.
 - Window selection captures the **visible rectangle**, not covered content. Neither pixelation nor frosted glass is secure redaction. Remove sensitive material before sharing.
 

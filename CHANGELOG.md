@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.8 — Public preview (Build 54)
+
+### Text recognition and translation
+
+- Press **O** to recognize text on your Mac. AI is off by default. With a vision model configured, choose **AI OCR** for one capture or explicitly set it as the default. If automatic AI OCR fails, the panel returns to local recognition without resending the image.
+- **Text Translation** detects the source locally and translates Chinese to English or English to Simplified Chinese. Other supported languages default to the app language. Right-click to preselect a target. Changing a language alone never sends a request. The panel reuses a translation for the same language pair.
+- **⌘C** copies selected text, or copies the whole result and closes the capture if nothing is selected. When changing languages, the previous translation stays labeled and cannot be copied as the new result.
+- AI OCR and translation send the entire rendered selection, including annotations and off-screen parts of long captures, to the configured provider. The provider may retain images and charge for requests.
+
+### Settings and upgrades
+
+- Use OpenAI-compatible Chat Completions or Claude-compatible Messages. Each format keeps its own settings and endpoint-bound Keychain entry. Switching tabs or testing a connection does not activate a profile. Turning AI off retains both profiles; clearing settings removes them from this Mac.
+- Verify Keychain access in Settings, not while capturing. A saved key appears masked. A connection test sends a generated color swatch, not your capture.
+- **Build 52:** Fix layout constraint conflicts and window focus warnings in the recognition and translation panel.
+- **Build 53:** Use a separately versioned, signed Keychain helper in fixed-signature builds to reduce repeated authorization after app updates. Existing testers may need to authorize each previously saved key once. Credentials are cached in memory for up to five minutes per endpoint.
+- **Build 54:** Keep the same AI settings view after authorization. If access is denied, retry from Settings without losing your place. Do not reopen a window the user closed or minimized.
+- Hide Clear History when capture history is disabled.
+
 ## 0.9.7 — Public preview (Build 35)
 
 - Allow Esc while scrolling inside the selection. Release the temporary shortcut when leaving the selection or switching apps.

@@ -66,6 +66,16 @@ final class PreferencesModel: ObservableObject {
   }
 }
 
+// Shared measurements for the SwiftUI settings and AppKit recognition panel.
+// NSBox matches GroupBox's native chrome; SwiftUI adds a 5 pt content inset.
+enum PanelStyle {
+  static let margin: CGFloat = 24
+  static let spacing: CGFloat = 16
+  static let groupPadding: CGFloat = 10
+  static let groupInset = groupPadding + 5
+  static let background = NSColor.windowBackgroundColor
+}
+
 struct PreferencesView: View {
   @ObservedObject var model: PreferencesModel
   @State var page = 0
@@ -76,7 +86,7 @@ struct PreferencesView: View {
   @AppStorage(UILanguage.key) var language = UILanguage.defaultChoice
   var sections: [(String, String)] { [
     (L("settings.general"), "gearshape"), (L("settings.shortcuts"), "keyboard"), (L("settings.toolbar"), "slider.horizontal.3"), (L("settings.background"), "photo"),
-    (L("tool.pin"), "pin"), (L("export.title"), "square.and.arrow.down"),
+    (L("tool.pin"), "pin"), (L("export.title"), "square.and.arrow.down"), (L("ai.title"), "sparkles"),
   ] }
   var body: some View {
     HStack(spacing: 0) {
@@ -91,6 +101,7 @@ struct PreferencesView: View {
         }.padding(.bottom, 16)
         ForEach(sections.indices, id: \.self) { i in
           Button {
+            if page != i { model.window?.cancelKeychainReturn() }
             model.stop()
             page = i
           } label: {
@@ -110,7 +121,7 @@ struct PreferencesView: View {
       }.padding(.horizontal, 12).padding(.vertical, 22).frame(width: 174).background(
         .regularMaterial)
       Divider()
-      VStack(alignment: .leading, spacing: 16) {
+      VStack(alignment: .leading, spacing: PanelStyle.spacing) {
         Text(sections[page].0).font(.title2.bold())
         switch page {
         case 0: general
@@ -127,6 +138,7 @@ struct PreferencesView: View {
             Button(L("background.reset")) { effect = Backdrop() }
           }
         case 5: ExportSettings()
+        case 6: AISettings(window: model.window)
         default:
           GroupBox {
             VStack(alignment: .leading, spacing: 18) {
@@ -146,13 +158,13 @@ struct PreferencesView: View {
           }
         }
         Spacer(minLength: 0)
-      }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }.frame(width: 768, height: 492).background(Color(nsColor: .windowBackgroundColor))
+      }.padding(PanelStyle.margin).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }.frame(width: 768, height: 492).background(Color(nsColor: PanelStyle.background))
   }
   var general: some View {
     VStack(alignment: .leading, spacing: 18) {
       GroupBox {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: PanelStyle.spacing) {
           Picker(L("language.title"), selection: $language) {
             Text(L("language.chinese")).tag("zh-Hans")
             Text(L("language.english")).tag("en")
@@ -177,7 +189,7 @@ struct PreferencesView: View {
             Text(CGPreflightScreenCaptureAccess() ? RecordingCopy.allowed.text : RecordingCopy.denied.text).foregroundStyle(.secondary)
             Button(RecordingCopy.settings.text) { app.privacy() }
           }
-        }.padding(10)
+        }.padding(PanelStyle.groupPadding)
       }
       GroupBox {
         VStack(alignment: .leading, spacing: 10) {
@@ -190,14 +202,14 @@ struct PreferencesView: View {
           }
           Text(L("history.hint")).foregroundStyle(.secondary).fixedSize(
             horizontal: false, vertical: true)
-          Button(L("history.clear")) { app.clearShelf() }
-        }.padding(10)
+          if limit > 0 { Button(L("history.clear")) { app.clearShelf() } }
+        }.padding(PanelStyle.groupPadding)
       }
       Text(L("shortcut.defaults")).font(.callout).foregroundStyle(.secondary)
     }
   }
   var shortcuts: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: PanelStyle.spacing) {
       Text(L("shortcut.instructions")).foregroundStyle(.secondary)
       GroupBox {
         VStack(spacing: 14) {
@@ -321,10 +333,12 @@ extension App {
       w.center()
       preferences = w
     }
-    w.recorder?(nil)
-    let model = PreferencesModel()
-    model.window = w
-    w.contentView = NSHostingView(rootView: PreferencesView(model: model))
+    if !w.isVisible && !w.isMiniaturized && !w.awaitingKeychain {
+      w.recorder?(nil)
+      let model = PreferencesModel()
+      model.window = w
+      w.contentView = NSHostingView(rootView: PreferencesView(model: model))
+    }
     NSApp.activate(ignoringOtherApps: true)
     w.makeKeyAndOrderFront(nil)
   }

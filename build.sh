@@ -22,6 +22,13 @@ for table in {en,zh-Hans}.lproj/{Localizable,ScreenRecording}.strings OCRRules.p
 done
 plutil -lint "$bundle/Contents/Info.plist"
 binary="$bundle/Contents/MacOS/SnipWeave"
+identity=${SNIPWEAVE_SIGN_IDENTITY:--}
+signFlags=(--timestamp=none)
+if [[ "$app" == build/release/* && "$identity" == 9A2E43F9F221E5618ECF3CF1B48BE1C564DBBEDD ]]; then
+  flags+=(-D SNIPWEAVE_VAULT)
+  signFlags+=(--options runtime)
+  bash Scripts/build-keychain.sh "$bundle" "$cache" "$identity"
+fi
 swiftc -swift-version 5 -target arm64-apple-macos14.0 -module-cache-path "$cache" \
   "${flags[@]}" Sources/*.swift -o "$binary"
 if [[ "$(lipo -archs "$binary")" != arm64 ]]; then
@@ -35,9 +42,8 @@ fi
 if [[ "$app" == build/tests/* ]]; then
   plutil -replace CFBundleIdentifier -string studio.h8848.snipweave.Tests "$bundle/Contents/Info.plist"
 fi
-identity=${SNIPWEAVE_SIGN_IDENTITY:--}
-codesign --force --sign "$identity" --timestamp=none "$bundle"
-codesign --verify --strict "$bundle"
+codesign --force --sign "$identity" "${signFlags[@]}" "$bundle"
+codesign --verify --deep --strict "$bundle"
 mkdir -p "$(dirname "$app")"
 if [[ -e "$app" ]]; then mv "$app" "$work/previous.app"; fi
 mv "$bundle" "$app"

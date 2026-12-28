@@ -22,12 +22,14 @@ final class GlassBar: NSVisualEffectView {
     row.orientation = .horizontal
     row.spacing = 2
     row.edgeInsets = NSEdgeInsets(top: 6, left: 7, bottom: 6, right: 7)
+    // The bar starts at zero size. Let the stack measure its contents before
+    // the canvas positions the bar; never turn that initial frame into constraints.
+    row.translatesAutoresizingMaskIntoConstraints = false
     addSubview(row)
-  }
-  override func layout() {
-    super.layout()
-    row.frame = bounds
-    row.layoutSubtreeIfNeeded()
+    NSLayoutConstraint.activate([
+      row.leadingAnchor.constraint(equalTo: leadingAnchor),
+      row.topAnchor.constraint(equalTo: topAnchor),
+    ])
   }
   required init?(coder: NSCoder) { fatalError() }
   func divider() {

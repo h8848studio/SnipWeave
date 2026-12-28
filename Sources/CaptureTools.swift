@@ -120,7 +120,7 @@ extension App {
       return
     }
     previous = NSWorkspace.shared.frontmostApplication
-    preferences?.orderOut(nil)
+    preferences?.hideForCapture()
     welcome?.orderOut(nil)
     screen = display
     let size = display.frame.size

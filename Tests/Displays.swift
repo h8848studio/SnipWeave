@@ -5,10 +5,18 @@ import AppKit
 func testDisplays(_ image: CGImage) {
   // Simulate a display change while a scroll frame is still in flight.
   let session = App()
+  // WindowServer and first-run AppKit work can delay the main queue. Keep the
+  // timer short, but wait for its observable effect with a hard test deadline.
+  func waitForDeadline(_ token: Int) {
+    let end = ProcessInfo.processInfo.systemUptime + 2
+    while session.token == token && ProcessInfo.processInfo.systemUptime < end {
+      RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+    }
+  }
   session.busy = true
   let stalled = session.token
   session.armDeadline(scroll: false, seconds: 0.01)
-  RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+  waitForDeadline(stalled)
   precondition(!session.busy && session.token != stalled && session.window == nil)
   session.busy = true
   session.armDeadline(scroll: false, seconds: 0.01)
@@ -24,7 +32,7 @@ func testDisplays(_ image: CGImage) {
   session.join = Join(image)
   let waiting = session.token
   session.armDeadline(scroll: true, seconds: 0.01)
-  RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+  waitForDeadline(waiting)
   precondition(session.token != waiting && session.panel != nil && session.join?.height == image.height)
   precondition(session.status.stringValue == L("scroll.interrupted"))
   print("PASS stalled scrolling preserves stitched content")
@@ -74,7 +82,15 @@ func testDisplays(_ image: CGImage) {
       precondition(app.screen === target && app.window === b.surface)
       precondition(app.scale == target.backingScaleFactor && b.surface.firstResponder === v)
       v.mouseDragged(with: event(.leftMouseDragged, 350, 260))
-      RunLoop.main.run(until: Date().addingTimeInterval(0.06))
+      // The toolbar is scheduled on the next main-queue turn. Wait for that
+      // turn rather than assuming 60 ms is enough on a cold AppKit launch.
+      var drained = false
+      DispatchQueue.main.async { drained = true }
+      let deadline = ProcessInfo.processInfo.systemUptime + 2
+      while !drained && ProcessInfo.processInfo.systemUptime < deadline {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+      }
+      precondition(drained, "Main queue did not deliver the toolbar preparation turn")
       if long {
         precondition(!v.subviews.contains { $0 is GlassBar })
       } else {

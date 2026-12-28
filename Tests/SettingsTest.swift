@@ -37,6 +37,10 @@ import SwiftUI
     }
     let dialog = App.captureAccessAlert()
     let english = lang == "en"
+    precondition(L("ai.key") == "API Key")
+    precondition(L("ai.protocol") == (english ? "API format" : "接口类型"))
+    precondition(L("ai.openAI") == (english ? "OpenAI compatible" : "OpenAI 兼容"))
+    precondition(L("ai.claude") == (english ? "Claude compatible" : "Claude 兼容"))
     let steps = dialog.informativeText.components(separatedBy: "\n\n")
     precondition(steps.count == 3)
     precondition(dialog.messageText == (english ? "Screen Recording Access Required" : "截图需要屏幕录制权限"))
@@ -78,7 +82,7 @@ import SwiftUI
   let guide = NSHostingView(rootView: StartGuide())
   precondition(guide.fittingSize.width == 570 && guide.fittingSize.height < 620)
   model.conflicts = [0,1]
-  for i in 0..<6 {
+  for i in 0..<7 {
     let ui = NSHostingView(rootView: PreferencesView(model: model, page: i))
     window.contentView = ui
     ui.layoutSubtreeIfNeeded()
@@ -90,7 +94,79 @@ import SwiftUI
         to: URL(fileURLWithPath: directory + "/prefs-\(i).png"))
     }
   }
+  let stored = AIConfiguration(enabled: true, base: "https://api.deepseek.com/v1", model: "deepseek-flash")
+  var form = AISettingsForm(AIProfiles(stored))
+  form.keyPresence = [.openAI: true, .claude: false]
+  for example in ["openAI", "replacement", "claude"] {
+    if example == "replacement" { form.draft.base = AIProvider.openAI.base }
+    if example == "claude" { form.select(.claude) }
+    let section = VStack(alignment: .leading, spacing: PanelStyle.spacing) {
+      Text(L("ai.title")).font(.title2.bold())
+      AISettings(form: form)
+    }.padding(PanelStyle.margin).frame(width: 593, alignment: .topLeading)
+      .background(Color(nsColor: PanelStyle.background)).id(example)
+    let ui = NSHostingView(rootView: section)
+    window.contentView = ui
+    ui.layoutSubtreeIfNeeded()
+    precondition(ui.fittingSize.height <= 492)
+    if let directory = ProcessInfo.processInfo.environment["SNIPWEAVE_SETTINGS_PREVIEW"] {
+      ui.setFrameSize(ui.fittingSize)
+      ui.layoutSubtreeIfNeeded()
+      let rep = ui.bitmapImageRepForCachingDisplay(in: ui.bounds)!
+      ui.cacheDisplay(in: ui.bounds, to: rep)
+      try! rep.representation(using: .png, properties: [:])!.write(
+        to: URL(fileURLWithPath: directory + "/ai-\(example).png"))
+    }
+  }
+  print("PASS AI format UI fits settings: OpenAI compatible, replacement notice, Claude compatible")
+  testKeychainWindowReturn()
   let icon = Bundle.main.url(forResource: "SnipWeaveBlue", withExtension: "icns")!
   precondition(NSImage(contentsOf: icon) != nil)
   print("PASS: settings, shortcuts, toolbar, backgrounds, pins, icon")
+}
+
+// Simulate the window transitions only. No access to credentials, network or
+// the system authentication dialog is required to exercise these paths.
+@MainActor private func testKeychainWindowReturn() {
+  let old = app.preferences
+  let w = PreferencesWindow(contentRect: NSRect(x: 0, y: 0, width: 768, height: 492),
+                            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+  w.isReleasedWhenClosed = false
+  w.animationBehavior = .none
+  app.preferences = w
+  defer { w.close(); app.preferences = old }
+  let model = PreferencesModel()
+  model.window = w
+  let original = NSHostingView(rootView: PreferencesView(model: model, page: 6))
+  w.contentView = original
+  w.orderFront(nil)
+  func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.08)) }
+
+  let recover = w.beginKeychainInteraction()
+  w.orderOut(nil)
+  precondition(!w.isVisible)
+  recover()
+  settle()
+  precondition(w.isVisible && w.contentView === original && !w.awaitingKeychain)
+
+  let reopen = w.beginKeychainInteraction()
+  w.orderOut(nil)
+  app.showPreferences()
+  reopen()
+  settle()
+  precondition(w.isVisible && w.contentView === original)
+
+  let capture = w.beginKeychainInteraction()
+  capture()
+  w.hideForCapture()
+  settle()
+  precondition(!w.isVisible && !w.awaitingKeychain)
+
+  w.orderFront(nil)
+  let close = w.beginKeychainInteraction()
+  w.close()
+  close()
+  settle()
+  precondition(!w.isVisible && !w.awaitingKeychain)
+  print("PASS Keychain window return, same AI view, capture and manual close")
 }

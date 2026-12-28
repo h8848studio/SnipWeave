@@ -117,7 +117,18 @@ class App: NSObject, NSApplicationDelegate {
   var token = 0
   var status: NSTextField!
   var previous: NSRunningApplication?
+  @objc private func forgetAIKey(_ notification: Notification) {
+    Task { @MainActor in AIKeySession.shared.invalidate() }
+  }
+
   func applicationDidFinishLaunching(_ notification: Notification) {
+    for event in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
+                  NSWorkspace.sessionDidResignActiveNotification] {
+      NSWorkspace.shared.notificationCenter.addObserver(
+        self, selector: #selector(forgetAIKey(_:)), name: event, object: nil)
+    }
+    DistributedNotificationCenter.default().addObserver(
+      self, selector: #selector(forgetAIKey(_:)), name: Notification.Name("com.apple.screenIsLocked"), object: nil)
     NSWorkspace.shared.notificationCenter.addObserver(
       self, selector: #selector(invalidateDisplays(_:)), name: NSWorkspace.didWakeNotification,
       object: nil)
@@ -346,7 +357,7 @@ class App: NSObject, NSApplicationDelegate {
     }
     // ScreenCaptureKit enforces permission on discovery and capture. The
     // CoreGraphics preflight is diagnostic only, not a reason to skip discovery.
-    preferences?.orderOut(nil)
+    preferences?.hideForCapture()
     welcome?.orderOut(nil)
     busy = true
     previous = NSWorkspace.shared.frontmostApplication

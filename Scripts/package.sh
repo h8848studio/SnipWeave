@@ -21,7 +21,10 @@ mkdir -p dist
 stage=$(mktemp -d "$PWD/build/dmg.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 ditto --norsrc "$app" "$stage/SnipWeave.app"
-codesign --verify --strict --all-architectures "$stage/SnipWeave.app"
+codesign --verify --strict --deep --all-architectures "$stage/SnipWeave.app"
+if [[ -z "$suffix" ]]; then
+  test -d "$stage/SnipWeave.app/Contents/XPCServices/SnipWeaveKeychain.xpc"
+fi
 if [[ -z "$suffix" ]]; then
   codesign --verify --strict -R="identifier \"studio.h8848.snipweave\" and certificate leaf = H\"$fingerprint\"" "$stage/SnipWeave.app"
 fi

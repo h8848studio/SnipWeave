@@ -5,6 +5,7 @@ import CoreImage
 import Foundation
 
 func testJoin() {
+  testAIProtocol()
   testSparseRows()
   testScrollRecovery()
   precondition(captureAccessDenied(NSError(domain: SCStreamErrorDomain, code: -3801)))
@@ -198,6 +199,20 @@ func testRender() {
   precondition(v.bar.arrangedSubviews.count == buttonCount)
   print("Toolbar", v.bar.frame)
   precondition(v.bar.frame.width > 400)
+  func verifyBar(_ bar: GlassBar) {
+    bar.layoutSubtreeIfNeeded()
+    precondition(!bar.row.translatesAutoresizingMaskIntoConstraints && !bar.row.hasAmbiguousLayout)
+    precondition(bar.row.frame == bar.bounds && bar.bounds.size == bar.fittingSize)
+    for item in bar.arrangedSubviews {
+      // AppKit can extend the drawing frame beyond the alignment rect for a symbol.
+      let rect = item.alignmentRect(forFrame: item.frame)
+      precondition(bar.row.bounds.contains(rect) && !rect.isEmpty)
+      if item is NSButton {
+        precondition(abs(rect.width - 32) <= 1 && abs(rect.height - 31) <= 1)
+      }
+    }
+  }
+  verifyBar(v.bar)
   func gesture(_ type: NSEvent.EventType, _ p: CGPoint, hidden: Bool) {
     let event = NSEvent.mouseEvent(with: type, location: v.convert(p, to: nil),
       modifierFlags: [], timestamp: 0, windowNumber: surface.windowNumber, context: nil,
@@ -316,6 +331,13 @@ func testRender() {
   click("tool.style")
   host.layoutSubtreeIfNeeded()
   precondition(doc.palette.superview === host && host.bounds.contains(doc.palette.frame))
+  verifyBar(doc.bar)
+  verifyBar(doc.palette)
+  doc.showMosaicChoices()
+  host.layoutSubtreeIfNeeded()
+  verifyBar(doc.mosaicBar!)
+  doc.mosaicBar?.isHidden = true
+  print("PASS regular, stitched, color and mosaic toolbars fit their contents")
   precondition(doc.render()?.height == 1000)
   if let path = ProcessInfo.processInfo.environment["SNIPWEAVE_TEST_PREVIEW"] {
     let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
@@ -508,4 +530,5 @@ func testRender() {
   panel.dismiss()
   precondition(panel.superview == nil)
   print("History and OCR panel PASS")
+  try await testAIOverlay(host, v, page)
 }

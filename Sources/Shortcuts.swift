@@ -75,10 +75,52 @@ extension App {
 }
 final class PreferencesWindow: NSWindow {
   var recorder: ((Chord?) -> Void)?
+  private var keychainReturn: UUID?
+  var awaitingKeychain: Bool { keychainReturn != nil }
+
+  // Keep the original hosting view and its form. A system authorization panel
+  // can temporarily take the key window away from this menu-bar app.
+  func beginKeychainInteraction() -> () -> Void {
+    guard isVisible, !isMiniaturized else { return {} }
+    let token = UUID()
+    keychainReturn = token
+    return { [weak self] in
+      // Let the panel finish dismissing before asking AppKit for focus.
+      DispatchQueue.main.async {
+        guard let self, self.keychainReturn == token else { return }
+        self.keychainReturn = nil
+        guard !self.isMiniaturized, !NSApp.isHidden, self.attachedSheet == nil,
+              !self.isVisible || self.isOnActiveSpace else { return }
+        if !self.isVisible || !self.isKeyWindow {
+          NSApp.activate()
+          self.makeKeyAndOrderFront(nil)
+        }
+      }
+    }
+  }
+
+  func cancelKeychainReturn() { keychainReturn = nil }
+
+  func hideForCapture() {
+    cancelKeychainReturn()
+    orderOut(nil)
+  }
+
   override func sendEvent(_ event: NSEvent) {
     if event.type == .keyDown, let callback = recorder {
       if !event.isARepeat { callback(event.keyCode == 53 ? nil : Chord.parse(event)) }
       return
+    }
+    // Menu bar apps have no standard Edit menu. Let preference fields handle paste, etc.
+    if event.type == .keyDown, event.modifierFlags.intersection([.command,.shift,.option,.control]) == .command,
+       let editor = firstResponder as? NSTextView, editor.isFieldEditor {
+      switch event.keyCode {
+      case 9: editor.paste(nil); return
+      case 0: editor.selectAll(nil); return
+      case 8: if !(editor.delegate is NSSecureTextField) { editor.copy(nil) }; return
+      case 7: if !(editor.delegate is NSSecureTextField) { editor.cut(nil) }; return
+      default: break
+      }
     }
     super.sendEvent(event)
   }
@@ -87,6 +129,7 @@ final class PreferencesWindow: NSWindow {
     super.resignKey()
   }
   override func close() {
+    cancelKeychainReturn()
     recorder?(nil)
     super.close()
   }

@@ -11,6 +11,7 @@ done
 bash build.sh --tests
 app=build/tests/SnipWeave.app/Contents/MacOS/SnipWeave
 "$app" --test
+bash Scripts/test-wire.sh
 if [[ "${1:-}" != --core ]]; then
   for lang in en zh-Hans; do
     "$app" --settings-test -interfaceLanguage "$lang"

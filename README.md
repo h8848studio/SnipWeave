@@ -123,6 +123,7 @@ If you tested v0.9.8 before Build 53 and saved keys, macOS may ask once per save
 ## Development
 
 ```sh
+bash Scripts/test-wire.sh     # only the 22 loopback cases (Python 3); included in both suites
 bash Scripts/test.sh --core   # synthetic stitching tests
 bash Scripts/test.sh          # also exercises UI and Vision in a graphical session
 bash Scripts/package.sh --preview       # builds a DMG and SHA-256 file in dist/

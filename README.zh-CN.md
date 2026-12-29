@@ -123,6 +123,7 @@ AI 识别和翻译会把整个选区发给当前服务商，包括标注和长�
 ## 构建和测试
 
 ```sh
+bash Scripts/test-wire.sh     # 单跑 22 项本机回环测试（Python 3），以下两种均已包含
 bash Scripts/test.sh --core   # 合成图拼接测试
 bash Scripts/test.sh          # 完整测试，需要图形登录会话
 bash Scripts/package.sh --preview       # 生成 DMG 和 SHA-256 校验文件到 dist/

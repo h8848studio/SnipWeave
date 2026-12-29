@@ -24,8 +24,7 @@ class App: NSObject, NSApplicationDelegate {
   var border: NSPanel?
   private var preview: NSPanel?
   private weak var undoTrimButton: NSButton?
-  private var finishRequested = false
-  private var samplingStopped = false
+  private var scrollSession = ScrollSession()
   let scrollEscape = ScrollEscape()
   func routeHotKey(_ id: EventHotKeyID) -> OSStatus {
     if id.signature == ScrollEscape.signature {
@@ -50,8 +49,7 @@ class App: NSObject, NSApplicationDelegate {
     scrollEscape.stop()
     preview?.orderOut(nil)
     preview = nil
-    samplingStopped = false
-    finishRequested = false
+    scrollSession = ScrollSession()
     panel?.orderOut(nil)
     panel = nil
     border?.orderOut(nil)
@@ -493,9 +491,17 @@ class App: NSObject, NSApplicationDelegate {
     previous?.activate(options: [])
     previous = nil
   }
+  #if SNIPWEAVE_TESTS
+  var scrollProbe: ScrollProbe?
+  #endif
   private var captureArea = CGRect.zero
   func scroll(_ r: CGRect, firstFrame: CGImage) {
+    #if SNIPWEAVE_TESTS
+    // Selection-only display tests have neither a filter nor a frame source.
+    guard let probe = scrollProbe else { return }
+    #else
     guard let initialFilter = filter else { return }
+    #endif
     window?.orderOut(nil)
     window = nil
     let p = ScrollControls()
@@ -517,7 +523,9 @@ class App: NSObject, NSApplicationDelegate {
     outline.animationBehavior = .none
     outline.contentView = ScrollOutline(frame: CGRect(origin: .zero, size: outline.frame.size))
     border = outline
+    #if !SNIPWEAVE_TESTS
     outline.orderFrontRegardless()
+    #endif
     let visible = screen.visibleFrame
     let pos = rect.minY > visible.minY + 55 ? rect.minY - 53 : min(visible.maxY - 53, rect.maxY + 6)
     p.setFrameOrigin(
@@ -529,12 +537,15 @@ class App: NSObject, NSApplicationDelegate {
     let undo = p.addUndoButton(target: self)
     undoTrimButton = undo
     p.addActions(target: self)
+    scrollSession = ScrollSession()
     panel = p
+    #if !SNIPWEAVE_TESTS
     p.makeKeyAndOrderFront(nil)
     scrollEscape.start(in: rect.insetBy(dx: -2, dy: -2))
     scrollEscape.update(at: NSEvent.mouseLocation,
                         front: NSWorkspace.shared.frontmostApplication?.processIdentifier,
                         interacting: true)
+    #endif
     let previewRect = StripPreview.placement(rect, in: screen.visibleFrame, avoiding: p.frame)
     let hud = NSPanel(
       contentRect: previewRect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
@@ -551,17 +562,24 @@ class App: NSObject, NSApplicationDelegate {
     let key = token
     let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
     Task { @MainActor in
+      #if SNIPWEAVE_TESTS
+      defer { probe.ended = true }
+      #else
       var liveFilter: SCContentFilter? = filtersExcludeSelf ? initialFilter : nil
-      var failures = 0, stationary = 0
+      #endif
+      var stationary = 0
       while token == key {
         do {
           let started = DispatchTime.now().uptimeNanoseconds
-          let finalSample = finishRequested && join != nil
+          let finalSample = scrollSession.isFinalSample(hasSeed: join != nil)
           armDeadline(scroll: true)
           let im: CGImage
           if join == nil {
             im = firstFrame
           } else {
+            #if SNIPWEAVE_TESTS
+            im = try await probe.next()
+            #else
             // A menu-bar app may have had no visible windows when the
             // display filter was cached. Resolve our PID again with the HUD up.
             if liveFilter == nil {
@@ -585,10 +603,11 @@ class App: NSObject, NSApplicationDelegate {
               return
             }
             im = try await frame(liveFilter, r, scale: scale)
+            #endif
           }
           guard token == key else { return }
           stopDeadline()
-          failures = 0
+          scrollSession.receivedFrame()
           let old = join
           let (updated, msg, thumb) = await Task.detached(priority: .userInitiated) {
             () -> (Join, JoinStatus, CGImage?) in
@@ -599,10 +618,12 @@ class App: NSObject, NSApplicationDelegate {
           }.value
           guard token == key else { return }
           join = updated
-          undo.isEnabled = updated.canUndoTrim && !finishRequested
+          undo.isEnabled = updated.canUndoTrim && scrollSession.canUndo
           if let thumb {
             miniature.update(thumb, height: updated.height, visible: im.height)
+            #if !SNIPWEAVE_TESTS
             if !hud.isVisible { hud.orderFrontRegardless() }
+            #endif
           }
           let warning = msg.isWarning
           status.textColor = warning ? .systemOrange : .labelColor
@@ -617,7 +638,7 @@ class App: NSObject, NSApplicationDelegate {
           stationary = (msg == .direction || msg == .noMatch) && old != nil ? stationary + 1 : 0
           let budget: UInt64 = stationary >= 6 ? 85_000_000 : 33_000_000
           let elapsed = DispatchTime.now().uptimeNanoseconds - started
-          if !finishRequested && elapsed < budget {
+          if scrollSession.shouldPace && elapsed < budget {
             try await Task.sleep(nanoseconds: budget - elapsed)
           }
         } catch {
@@ -629,8 +650,7 @@ class App: NSObject, NSApplicationDelegate {
             else { cancel(); recoverCaptureAccess() }
             return
           }
-          failures += 1
-          if !finishRequested && failures <= 2 && !Task.isCancelled {
+          if scrollSession.shouldRetry(cancelled: Task.isCancelled) {
             status.stringValue = L("scroll.retry")
             try? await Task.sleep(nanoseconds: 200_000_000)
             continue
@@ -648,12 +668,12 @@ class App: NSObject, NSApplicationDelegate {
     }
   }
   @objc func undoTrim() {
-    guard panel != nil, !finishRequested, join?.undoTrim() == true, let restored = join else { return }
+    guard panel != nil, scrollSession.canUndo, join?.undoTrim() == true, let restored = join else { return }
     // The underlying page is still scrolled up. Freeze the restored image,
     // including against an already queued frame or a final sample on Done.
     token += 1
     stopDeadline()
-    samplingStopped = true
+    scrollSession.freeze()
     undoTrimButton?.isEnabled = false
     if let thumb = restored.thumbnail(), let view = preview?.contentView as? StripPreview {
       view.update(thumb, height: restored.height, visible: restored.last.height)
@@ -670,7 +690,7 @@ class App: NSObject, NSApplicationDelegate {
   }
   private func pauseScroll() {
     stopDeadline()
-    samplingStopped = true
+    let action = scrollSession.interrupt()
     border?.orderOut(nil)
     preview?.orderOut(nil)
     // The original display may have been unplugged while we were sampling.
@@ -686,20 +706,17 @@ class App: NSObject, NSApplicationDelegate {
     }
     status.textColor = .systemOrange
     status.stringValue = L("scroll.interrupted")
-    if finishRequested { openEditor() }
+    if action == .showEditor { openEditor() }
   }
   @objc func done() {
     guard panel != nil else { return }
-    if samplingStopped { openEditor(); return }
-    // Finish on a fresh sample, not the last frame before the click.
-    finishRequested = true
+    if scrollSession.requestFinish() == .showEditor { openEditor(); return }
     undoTrimButton?.isEnabled = false
     status.stringValue = L("scroll.finishing")
   }
   private func openEditor() {
     guard let im = join?.finish() else {
-      samplingStopped = true
-      finishRequested = false
+      scrollSession.freeze()
       status.stringValue = L("scroll.failed")
       return
     }
@@ -708,6 +725,9 @@ class App: NSObject, NSApplicationDelegate {
     closeHUD()
     join = nil
     filter = nil
+    #if SNIPWEAVE_TESTS
+    if let probe = scrollProbe { probe.images.append(im); return }
+    #endif
     presentEditor(im, anchor: captureArea)
   }
   func presentEditor(_ im: CGImage, anchor: CGRect) {

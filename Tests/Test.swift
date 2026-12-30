@@ -419,6 +419,10 @@ func testRender() {
     text.contains("2026") && text.contains("5824") && text.components(separatedBy: "文字").count == 2)
   // Short single-line selection: verify fallback scaling and line mapping.
   let short = page.cropping(to: CGRect(x: 50, y: 2600 - 210 - 90, width: 530, height: 100))!
+  // Exercise the startup recovery path even if normal OCR missed no lines.
+  let rescanned = try await Recognition.rescan(short)
+  precondition(rescanned.contains { $0.text.contains("5824") })
+  print("Vision warm-up and rescan PASS")
   let retry = try Recognition.scan(short, retry: true)
   precondition(retry.contains { $0.text.contains("5824") && $0.y >= 0 && $0.y < 100 })
   let tiny = CGContext(data: nil, width: 134, height: 24, bitsPerComponent: 8,

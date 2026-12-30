@@ -17,7 +17,9 @@
 
 ## Try it
 
-**New in v0.9.8 (Build 54):** Select an area and press **O** to read text on your Mac. No key needed. For Chinese ↔ English translation, configure a vision model in **Settings → AI** and choose **Text Translation**. Only AI OCR and translation send the full selection to your provider.
+**v0.9.9 (Build 56)** fixes a launch crash during OCR warm-up on macOS 15. [Download the Apple silicon preview](https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.9).
+
+**Local OCR:** Select an area and press **O** to read text on your Mac. No key needed. For Chinese ↔ English translation, configure a vision model in **Settings → AI** and choose **Text Translation**. Only AI OCR and translation send the full selection to your provider.
 
 **Long-image OCR** checks overlapping sections for missed lines. Select an area and press **O**. Copy the first result immediately, or wait while SnipWeave checks for skipped lines. If the result changes, choose **Show original text** to compare. **⌘C** copies selected text; with nothing selected it copies everything and closes the capture, just like Return. Check numbers and URLs against the screenshot before using them.
 
@@ -33,9 +35,9 @@ Already installed via Homebrew? Run `brew update && brew upgrade --cask snipweav
 
 **If macOS blocks launch:** Homebrew can finish installing even if macOS cannot verify the app. This is separate from screen recording access. Check the source and SHA-256 before deciding whether to open it. Do not disable Gatekeeper.
 
-### Upgrading to v0.9.8
+### Upgrading to v0.9.9
 
-v0.9.8 keeps the bundle ID and fixed self-signed certificate used in v0.9.6 and v0.9.7. You can keep using the existing tools without configuring AI. If you’re upgrading from the ad hoc signed v0.9.5 DMG, macOS may ask for screen recording access again. This preview is not signed with an Apple Developer ID or notarized.
+v0.9.9 keeps the bundle ID and fixed self-signed certificate used in v0.9.6–v0.9.8. You can keep using the existing tools without configuring AI. If you’re upgrading from the ad hoc signed v0.9.5 DMG, macOS may ask for screen recording access again. This preview is not signed with an Apple Developer ID or notarized.
 
 1. Save any temporary captures you need, then quit SnipWeave from the menu bar.
 2. **DMG:** replace SnipWeave in Applications and eject the disk image. **Homebrew:** run the upgrade command above instead. Don't use both methods or delete your preferences.

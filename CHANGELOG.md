@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.9 — Public preview (Build 56)
+
+- Fix a launch crash during local OCR warm-up on macOS 15. Older systems now let Vision choose the compute device for the second recognition pass. OCR and missed-line recovery remain enabled.
+
 ## 0.9.8 — Public preview (Build 54)
 
 ### Text recognition and translation

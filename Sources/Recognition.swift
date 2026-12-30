@@ -235,11 +235,14 @@ enum Recognition {
            !languages.contains(match) { languages.append(match) }
       }
       if !languages.isEmpty { request.recognitionLanguages = languages }
-      // Older Vision SDKs choose the compute device for the Swift recovery API.
+      // A newer SDK exposes these Swift accessors even when deploying to macOS 15,
+      // where both symbols are absent. Let Vision select the device on older OSes.
       #if canImport(Vision, _version: 9.3.1)
-      for (stage, devices) in request.supportedComputeStageDevices {
-        for device in devices {
-          if case .cpu = device { request.setComputeDevice(device, for: stage); break }
+      if #available(macOS 26.2, *) {
+        for (stage, devices) in request.supportedComputeStageDevices {
+          for device in devices {
+            if case .cpu = device { request.setComputeDevice(device, for: stage); break }
+          }
         }
       }
       #endif

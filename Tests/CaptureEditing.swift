@@ -2,7 +2,7 @@ import AppKit
 import Carbon
 
 func testTrimControls() {
-  let session = App()
+  let session = CaptureCoordinator(testing: ())
   let panel = ScrollControls()
   precondition(panel.canBecomeKey && !panel.becomesKeyOnlyIfNeeded)
   precondition(!panel.styleMask.contains(.nonactivatingPanel) && !panel.hidesOnDeactivate)

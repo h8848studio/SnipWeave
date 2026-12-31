@@ -35,7 +35,7 @@ import SwiftUI
     for key in RecordingCopy.allCases {
       precondition(!key.text.isEmpty && key.text == entries[key.rawValue])
     }
-    let dialog = App.captureAccessAlert()
+    let dialog = RecordingPermissionController.captureAccessAlert()
     let english = lang == "en"
     precondition(L("ai.key") == "API Key")
     precondition(L("ai.protocol") == (english ? "API format" : "接口类型"))

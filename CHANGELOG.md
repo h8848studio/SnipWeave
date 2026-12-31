@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0 — Stable (Build 57)
+
+- Protect new captures from late frames after cancellation. Keep the last good stitch when sampling is interrupted.
+- Separate editing history from rendering. Wait for pending exports before quitting.
+- Isolate local OCR and optional AI requests per selection. Retain the macOS 15 startup fix.
+- Long captures support up to 64,000 pixels in height or 90 megapixels, whichever comes first. Oversized WebP exports offer PNG instead.
+- Apple silicon, macOS 14+. Fixed self-signature, not Developer ID signed or notarized.
+
+## 0.9.9 — Public preview (Build 56)
+
+- Fix a launch crash during local OCR warm-up on macOS 15. Older systems now let Vision choose the compute device for the second recognition pass. OCR and missed-line recovery remain enabled.
+
 ## 0.9.8 — Public preview (Build 54)
 
 ### Text recognition and translation

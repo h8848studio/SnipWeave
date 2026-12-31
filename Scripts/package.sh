@@ -18,7 +18,7 @@ app=build/release/SnipWeave.app
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 mkdir -p dist
-stage=$(mktemp -d "$PWD/build/dmg.XXXXXXXX")
+stage=$(mktemp -d "$PWD/build/staging.noindex/dmg.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 ditto --norsrc "$app" "$stage/SnipWeave.app"
 codesign --verify --strict --deep --all-architectures "$stage/SnipWeave.app"

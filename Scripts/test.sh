@@ -8,6 +8,7 @@ for key in CFBundleDisplayName CFBundleName CFBundleExecutable; do
     exit 1
   fi
 done
+bash Scripts/check-architecture.sh
 bash build.sh --tests
 app=build/tests/SnipWeave.app/Contents/MacOS/SnipWeave
 "$app" --test

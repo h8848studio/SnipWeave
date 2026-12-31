@@ -11,7 +11,7 @@ else
   swiftc -swift-version 5 -target arm64-apple-macos14.0 -module-cache-path "$2" \
     -Osize -whole-module-optimization -module-name SnipWeaveKeychain \
     -D SNIPWEAVE_VAULT -D SNIPWEAVE_VAULT_SERVER \
-    Sources/VaultWire.swift Sources/LoginItems.swift KeychainService/Service.swift \
+    Sources/keychain/VaultWire.swift Sources/keychain/LoginItems.swift KeychainService/Service.swift \
     -o "$dest/Contents/MacOS/SnipWeaveKeychain"
   codesign --force --sign "$3" --options runtime --timestamp=none "$dest"
 fi

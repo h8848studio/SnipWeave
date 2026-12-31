@@ -11,10 +11,14 @@ The workflow builds the test executable and runs core stitching, export and layo
 
 ## Source map
 
-- Sources/main.swift: app lifecycle, menus, capture and scroll control.
-- Sources/Canvas.swift, Edit.swift, Toolbar.swift and CaptureTools.swift: selection, editing and export.
-- Sources/Join.swift, Preview.swift and LongEditor.swift: matching, preview and full-image editing.
-- Sources/Language.swift: UI translations. Keep stored tool identifiers stable.
+- Sources/main.swift: launch and test dispatch. Sources/app/: lifecycle, menu and shortcuts.
+- Sources/capture/: foreground session, display sampling and timeouts. Sources/scroll-capture/: stitching, controls and sampling transitions.
+- Sources/editor/: Canvas routes input, EditorDocument owns annotation history, AnnotationRenderer paints both display and export.
+- Sources/ocr/ and Sources/ai/: per-overlay task lifetimes, Vision, language detection, provider configuration and requests.
+- Sources/export/: encoding, serial writes and exit coordination. Sources/history/ and Sources/pin/: session history and floating shots.
+- Sources/settings/ and Sources/app/Language.swift: preferences and localization. Keep stored tool identifiers stable.
+- Sources/keychain/ and KeychainService/: client wire and isolated service. Keep standalone Wire and Keychain test entry points out of the app.
+- Scripts/sources.sh collects Swift files recursively. Keep file basenames unique. Run bash Scripts/check-architecture.sh after moving files.
 - Resources/Info.plist: version and bundle metadata. Scripts/Icon.swift generates the app icon.
 
 To reproduce the example, pass `SNIPWEAVE_EDITOR_EXAMPLE="$PWD/docs/images/editor.png"` to `bash Scripts/test.sh`. Review the generated image before committing.
@@ -27,4 +31,4 @@ Tests and releases target arm64 only. Confirm the sole architecture is arm64 wit
 
 The default build has no update endpoint. Only once the release repository is confirmed, pass `SNIPWEAVE_REPOSITORY=OWNER/REPO` to the build or package script. Do not include a URL, token or credentials. The app performs a user-initiated, unauthenticated [latest stable release query](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) and accepts numeric tags such as v1.2.3. It never installs updates.
 
-Sources/WebP.swift implements a small [lossless WebP encoder](https://www.rfc-editor.org/rfc/rfc9649.html#section-3) with fixed prefix codes and repeated-pixel runs. Exercise boundary sizes, cross-tile ordering and alpha in Tests/ExportTest.swift.
+Sources/export/WebP.swift implements a small [lossless WebP encoder](https://www.rfc-editor.org/rfc/rfc9649.html#section-3) with fixed prefix codes and repeated-pixel runs. Exercise boundary sizes, cross-tile ordering and alpha in Tests/ExportTest.swift.

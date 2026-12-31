@@ -4,7 +4,7 @@ import AppKit
 // Invisible, mouse-transparent surfaces receive events only through direct test calls.
 func testDisplays(_ image: CGImage) {
   // Simulate a display change while a scroll frame is still in flight.
-  let session = App()
+  let session = CaptureCoordinator(testing: ())
   // WindowServer and first-run AppKit work can delay the main queue. Keep the
   // timer short, but wait for its observable effect with a hard test deadline.
   func waitForDeadline(_ token: Int) {
@@ -13,12 +13,12 @@ func testDisplays(_ image: CGImage) {
       RunLoop.main.run(until: Date().addingTimeInterval(0.01))
     }
   }
-  session.busy = true
+  precondition(session.session.begin() != nil)
   let stalled = session.token
   session.armDeadline(scroll: false, seconds: 0.01)
   waitForDeadline(stalled)
   precondition(!session.busy && session.token != stalled && session.window == nil)
-  session.busy = true
+  precondition(session.session.begin() != nil)
   session.armDeadline(scroll: false, seconds: 0.01)
   session.stopDeadline()
   let fresh = session.token
@@ -38,14 +38,14 @@ func testDisplays(_ image: CGImage) {
   print("PASS stalled scrolling preserves stitched content")
   let key = session.token
   let change = Notification(name: NSApplication.didChangeScreenParametersNotification)
-  session.applicationDidChangeScreenParameters(change)
+  session.invalidateDisplays(change)
   precondition(session.token != key && session.panel != nil && session.join?.height == image.height)
   precondition(session.status.stringValue == L("scroll.interrupted"))
   if let display = session.screen { precondition(display.visibleFrame.contains(session.panel!.frame)) }
   session.cancel()
   precondition(session.join == nil && session.panel == nil)
-  session.busy = true
-  session.applicationDidChangeScreenParameters(change)
+  precondition(session.session.begin() != nil)
+  session.invalidateDisplays(change)
   precondition(!session.busy)
   print("PASS interrupted capture retains pixels and clears stale requests")
   let screens = NSScreen.screens
@@ -55,7 +55,7 @@ func testDisplays(_ image: CGImage) {
   }
   for (origin, target) in [(first, second), (second, first)] {
     for long in [false, true] {
-      func choice(_ display: NSScreen) -> App.Candidate {
+      func choice(_ display: NSScreen) -> CaptureCoordinator.Candidate {
         let rect = CGRect(x: display.frame.midX - 400, y: display.frame.midY - 250,
                           width: 800, height: 500)
         let w = Surface(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
@@ -63,12 +63,13 @@ func testDisplays(_ image: CGImage) {
         w.ignoresMouseEvents = true
         w.isReleasedWhenClosed = false
         w.contentView = Canvas(frame: CGRect(origin: .zero, size: rect.size), image: image, long: long)
-        return App.Candidate(surface: w, display: display, source: nil)
+        return CaptureCoordinator.Candidate(surface: w, display: display, source: nil)
       }
       let a = choice(origin), b = choice(target)
       let pt = CGPoint(x: origin.frame.midX, y: origin.frame.midY)
-      app.stage([a,b], pointer: pt)
-      precondition(app.window === a.surface && a.surface.isVisible && b.surface.isVisible)
+      precondition(app.capture.session.begin() != nil)
+      app.capture.stage([a,b], pointer: pt)
+      precondition(app.capture.window === a.surface && a.surface.isVisible && b.surface.isVisible)
       let v = b.surface.contentView as! Canvas
       func event(_ type: NSEvent.EventType, _ x: Int, _ y: Int) -> NSEvent {
         NSEvent.mouseEvent(with: type, location: v.convert(CGPoint(x: x, y: y), to: nil),
@@ -78,9 +79,9 @@ func testDisplays(_ image: CGImage) {
       let down = event(.leftMouseDown, 45, 60)
       precondition(v.acceptsFirstMouse(for: down))
       v.mouseDown(with: down)
-      precondition(app.candidates.isEmpty && !a.surface.isVisible && b.surface.isVisible)
-      precondition(app.screen === target && app.window === b.surface)
-      precondition(app.scale == target.backingScaleFactor && b.surface.firstResponder === v)
+      precondition(app.capture.candidates.isEmpty && !a.surface.isVisible && b.surface.isVisible)
+      precondition(app.capture.screen === target && app.capture.window === b.surface)
+      precondition(app.capture.scale == target.backingScaleFactor && b.surface.firstResponder === v)
       v.mouseDragged(with: event(.leftMouseDragged, 350, 260))
       // The toolbar is scheduled on the next main-queue turn. Wait for that
       // turn rather than assuming 60 ms is enough on a cold AppKit launch.
@@ -101,14 +102,15 @@ func testDisplays(_ image: CGImage) {
       if !long { print("Prepared up ms:", (ProcessInfo.processInfo.systemUptime - started) * 1000) }
       precondition(v.region == CGRect(x:45,y:60,width:305,height:200))
       if !long { precondition(v.render()?.width == 610 && !v.bar.isHidden) }
-      app.cancel()
+      app.capture.cancel()
       precondition(!b.surface.isVisible)
-      app.stage([b,a], pointer: pt)
+      precondition(app.capture.session.begin() != nil)
+      app.capture.stage([b,a], pointer: pt)
       let escape = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
         timestamp: 0, windowNumber: a.surface.windowNumber, context: nil,
         characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
       (a.surface.contentView as! Canvas).keyDown(with: escape)
-      precondition(app.candidates.isEmpty && app.window == nil && !a.surface.isVisible && !b.surface.isVisible)
+      precondition(app.capture.candidates.isEmpty && app.capture.window == nil && !a.surface.isVisible && !b.surface.isVisible)
       print("PASS \(origin.localizedName) -> \(target.localizedName) long=\(long), selection + Esc")
     }
   }

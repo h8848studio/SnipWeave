@@ -1,7 +1,7 @@
 import AppKit
 
 // The test owns the completion of every frame. Production scheduling, stitching,
-// stale-generation checks and the handoff to the editor still run in App.
+// stale-generation checks and the handoff to the editor still run in CaptureCoordinator.
 final class ScrollProbe {
   private var pending: CheckedContinuation<CGImage, Error>?
   var images = [CGImage]()
@@ -23,7 +23,7 @@ final class ScrollProbe {
 
 @MainActor func testScrollTransitions() async throws {
   let page = scrollTestContext().makeImage()!
-  let session = App()
+  let session = CaptureCoordinator(testing: ())
   defer { session.cancel() }
   func frame(_ y: Int) -> CGImage {
     page.cropping(to: CGRect(x: 0, y: y, width: 240, height: 600))!
@@ -39,6 +39,7 @@ final class ScrollProbe {
     let probe = ScrollProbe()
     session.scrollProbe = probe
     session.screen = NSScreen.main!
+    precondition(session.session.advance(to: .editing))
     session.scroll(CGRect(x: 20, y: 20, width: 240, height: 600), firstFrame: frame(y))
     try await wait("seed") { probe.waiting }
     precondition(session.join?.height == 600)
@@ -66,7 +67,7 @@ final class ScrollProbe {
   let unplug = try await start()
   unplug.deliver(frame(75))
   try await wait("stitched") { unplug.waiting }
-  session.applicationDidChangeScreenParameters(Notification(name: NSApplication.didChangeScreenParametersNotification))
+  session.invalidateDisplays(Notification(name: NSApplication.didChangeScreenParametersNotification))
   unplug.deliver(frame(202))
   try await wait("unplugged") { unplug.ended }
   precondition(unplug.images.isEmpty && session.status.stringValue == L("scroll.interrupted"))

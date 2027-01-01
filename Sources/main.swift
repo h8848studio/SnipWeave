@@ -11,6 +11,10 @@ if CommandLine.arguments.contains("--test") {
   exit(0)
 }
 let _ = NSApplication.shared
+if CommandLine.arguments.contains("--display-fixture") {
+  MainActor.assumeIsolated { runDisplayFixture() }
+  exit(0)
+}
 if CommandLine.arguments.contains("--settings-test") {
   MainActor.assumeIsolated { testSettings() }
   exit(0)

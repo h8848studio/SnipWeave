@@ -59,15 +59,19 @@ extension AIOverlayFixture {
 
   func cancellation() async throws {
     for dismiss in [false, true] {
+      var resume: CheckedContinuation<String, Never>?
       let late = prepare { _,_,_ in
-        try? await Task.sleep(nanoseconds: 50_000_000)
-        return "late"
+        await withCheckedContinuation { resume = $0 }
       }
       press(late.ai!, 2)
-      let task = late.ai!.job
-      await Task.yield()
+      guard let task = late.ai!.job else { preconditionFailure("request not scheduled") }
+      let deadline = ProcessInfo.processInfo.systemUptime + 5
+      while resume == nil && ProcessInfo.processInfo.systemUptime < deadline { await Task.yield() }
+      guard let started = resume else { preconditionFailure("request never started") }
       if dismiss { late.dismiss() } else { late.cancelOperation(nil) }
-      await task?.value
+      precondition(task.isCancelled)
+      started.resume(returning: "late")
+      await task.value
       precondition(late.ai?.job == nil && late.output.string != "late")
       if !dismiss { precondition(late.output.string == localFixture); late.dismiss() }
     }

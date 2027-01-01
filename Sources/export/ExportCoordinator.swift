@@ -30,7 +30,14 @@ final class ExportCoordinator {
   private let historyGeneration: () -> UInt64?
   var isIdle: Bool { drain.pending == 0 }
 
-  init(historyGeneration: @escaping () -> UInt64?, record: @escaping (CGImage, Data) -> Void) {
+  private let reply: () -> Void
+  private let onError: (String) -> Void
+
+  init(historyGeneration: @escaping () -> UInt64?, record: @escaping (CGImage, Data) -> Void,
+       reply: @escaping () -> Void = { NSApp.reply(toApplicationShouldTerminate: true) },
+       onError: @escaping (String) -> Void = alert) {
+    self.reply = reply
+    self.onError = onError
     self.historyGeneration = historyGeneration
     self.record = record
   }
@@ -73,7 +80,11 @@ final class ExportCoordinator {
     NSApp.activate(ignoringOtherApps: true)
     guard panel.runModal() == .OK, let url = panel.url else { return }
     let quality = pref.object(forKey: "jpegQuality") as? Double ?? 0.9
-    let chosen = format
+    self.save(image, to: url, format: format, quality: quality)
+  }
+
+  func save(_ image: CGImage, to url: URL, format chosen: OutputFormat, quality: Double,
+            write: @escaping (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }) {
     let generation = historyGeneration()
     let token = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: L("export.title"))
     drain.begin()
@@ -81,7 +92,7 @@ final class ExportCoordinator {
       defer {
         ProcessInfo.processInfo.endActivity(token)
         DispatchQueue.main.async { [self] in
-          if drain.complete() { NSApp.reply(toApplicationShouldTerminate: true) }
+          if drain.complete() { reply() }
         }
       }
       do {
@@ -89,7 +100,7 @@ final class ExportCoordinator {
           guard let data = chosen.encode(image, quality: quality) else {
             throw CocoaError(.fileWriteUnknown)
           }
-          try data.write(to: url, options: .atomic)
+          try write(data, url)
           return chosen == .png && generation != nil ? data : nil
         }
         if let generation, let bytes = png ?? OutputFormat.png.encode(image) {
@@ -98,7 +109,7 @@ final class ExportCoordinator {
           }
         }
       } catch {
-        DispatchQueue.main.async { alert(error.localizedDescription) }
+        DispatchQueue.main.async { [self] in onError(error.localizedDescription) }
       }
     }
   }

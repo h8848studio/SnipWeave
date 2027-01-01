@@ -2,6 +2,22 @@ import AppKit
 import ImageIO
 
 func testExport() {
+  let stable = try! JSONDecoder().decode(ReleaseInfo.Release.self, from:
+    Data(#"{"tag_name":"v1.0.1","name":"SnipWeave v1.0.1 · Build 59 (Apple silicon)"}"#.utf8))
+  for old in ["57", "58"] {
+    precondition(try! stable.updateLabel(version: "1.0.0", build: old) == "v1.0.1")
+  }
+  precondition(try! stable.updateLabel(version: "1.0.1", build: "58") == "v1.0.1 · Build 59")
+  for current in ["59", "60"] {
+    precondition(try! stable.updateLabel(version: "1.0.1", build: current) == nil)
+  }
+  precondition(try! stable.updateLabel(version: "1.1.0", build: "1") == nil)
+  for title in [nil, "SnipWeave v1.0.0 · Build 99", "SnipWeave v1.0.1 · Build 600beta"] {
+    let unnumbered = ReleaseInfo.Release(tag_name: "v1.0.1", name: title)
+    precondition(try! unnumbered.updateLabel(version: "1.0.1", build: "59") == nil)
+    precondition(try! unnumbered.updateLabel(version: "1.0.0", build: "90") == "v1.0.1")
+  }
+  print("PASS updates: semver first, stable title build tie-break, malformed titles ignored")
   testLongBackdrop()
   testJoinBitmap()
   precondition(FileNaming.name("../a:b-{width}x{height}", width: 123, height: 456) == "-a-b-123x456")

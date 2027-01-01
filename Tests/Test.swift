@@ -390,6 +390,7 @@ func testRender() {
   ("Sample 5824" as NSString).draw(at: CGPoint(x: 80, y: 210), withAttributes: attr)
   NSGraphicsContext.restoreGraphicsState()
   let page = c.makeImage()!
+  try await testPendingSaves(page)
   precondition(Recognition.corrected("按8 + Shift + Z") == "按⌘ + Shift + Z")
   precondition(Recognition.corrected("更新 vO.12.5，支持 macos 系统") == "更新 v0.12.5，支持 macOS 系统")
   precondition(Recognition.corrected("电子邮：a@b.com") == "电子邮箱：a@b.com")

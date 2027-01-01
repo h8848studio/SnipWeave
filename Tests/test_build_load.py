@@ -102,6 +102,28 @@ class Gate(unittest.TestCase):
             probe.assert_called_once_with(False)
             build.assert_called_once_with(False)
 
+    def test_hosted_load_is_advisory(self):
+        for readings in (hot, None, ok):
+            with self.subTest(readings=readings), patch.dict(
+                    'os.environ', GITHUB_ACTIONS='true', RUNNER_ENVIRONMENT='github-hosted'), patch.object(
+                    gate, 'probe', return_value=readings) as probe, patch.object(
+                    gate, 'report') as report, patch.object(gate, 'compile_check', return_value=7) as build:
+                self.assertEqual(gate.run(False), 0)
+                build.assert_not_called()
+                self.assertEqual(gate.run(True), 7)
+                self.assertEqual([c.args for c in probe.call_args_list], [(False,), (False,)])
+                build.assert_called_once_with(False)
+                report.assert_not_called()
+
+    def test_non_hosted_load_still_blocks(self):
+        for actions, runner in [('true', 'self-hosted'), ('true', ''), ('', 'github-hosted')]:
+            for readings in (hot, None):
+                with self.subTest(actions=actions, runner=runner, readings=readings), patch.dict(
+                        'os.environ', CI='true', GITHUB_ACTIONS=actions, RUNNER_ENVIRONMENT=runner), patch.object(
+                        gate, 'probe', return_value=readings), patch.object(gate, 'report') as report:
+                    self.assertEqual(gate.run(False), 75)
+                    report.assert_called_once_with()
+
     def test_unapproved_sha(self):
         with patch.dict('os.environ', WEAVE_APPROVED_SHA='main'), patch.object(gate, 'read') as read:
             self.assertFalse(gate.approved())

@@ -2,7 +2,7 @@
 <h1 align="center">SnipWeave</h1>
 <p align="center"><strong>长截图多截了一段？往回滚就能裁掉。</strong><br>原生 Mac 截图工具 · 原地标注 · 双击复制 · 本地文字识别</p>
 
-<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases"><strong>下载预览版与校验文件</strong></a> · <a href="README.md">English</a> · <a href="docs/Guide.zh-CN.md">使用指南</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases"><strong>下载正式版与校验文件</strong></a> · <a href="README.md">English</a> · <a href="docs/Guide.zh-CN.md">使用指南</a> · <a href="LICENSE">MIT</a></p>
 
 ![手动向下滚动，预览从 420 增至 1380 像素；往回滚动，橙框表示裁剪至 1060 像素](docs/demos/scroll.gif)
 
@@ -17,13 +17,13 @@
 
 ## 快速开始
 
-**v0.9.9（Build 56）** 修复了 macOS 15 上因 OCR 预热导致的启动闪退。[下载 Apple 芯片预览版](https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.9)。
+**v1.0.0（Build 57）** 是首个正式版。长截图可以回滚裁剪、撤销裁剪；显示器断开时可保留已拼接的内容。使用本地 OCR 无需密钥。[下载 Apple 芯片正式版](https://github.com/h8848studio/SnipWeave/releases/tag/v1.0.0)。
 
 **本地文字识别：** 框选后按 **O**，默认在本机识别文字，不需要密钥。如需翻译，先在「偏好设置 → AI」配置支持图片的模型。下次框选后按 **O**，点「文本翻译」即可中英互译。只有使用 AI 识别或翻译时，才会把整个选区发给你选择的服务商。
 
 **长图 OCR** 会利用分块重叠区域补回漏行。框选后按字母 **O**，可以直接复制初步结果，也可以等 SnipWeave 检查漏行。结果有变化时，勾选「查看修正前文本」即可对照。选中文字按 **⌘C** 只复制选中部分；不选文字按 **⌘C** 或按回车，复制全部并结束截图。重要数字和网址请再与截图核对。
 
-**仅支持 Apple 芯片（M1 及后续机型，ARM64）和 macOS 14 及以上版本。** 预览版未经 Apple 公证，系统可能阻止打开。
+**仅支持 Apple 芯片（M1 及后续机型，ARM64）和 macOS 14 及以上版本。** 本版本未经 Apple 公证，系统可能阻止打开。
 
 通过 [Homebrew Tap](https://github.com/h8848studio/homebrew-tap) 安装（如果之前手动安装过，请先退出应用并移走旧版）：
 
@@ -35,9 +35,9 @@ brew install --cask h8848studio/tap/snipweave
 
 **如果 macOS 阻止打开：** Homebrew 安装成功不代表系统已验证应用。这与录屏授权是两回事。请先核实安装来源和 SHA-256，再决定是否打开。不要关闭 Gatekeeper。
 
-### 升级到 v0.9.9
+### 升级到 v1.0.0
 
-v0.9.9 沿用 v0.9.6 至 v0.9.8 的应用标识和固定自签名证书。升级后，无需配置 AI 就能继续使用原有功能。如果从使用临时签名的 v0.9.5 公开安装包升级，macOS 可能再次请求录屏权限。预览版未使用 Apple Developer ID 签名，也未经过 Apple 公证。
+v1.0.0 沿用 v0.9.6 至 v0.9.9 的应用标识和固定自签名证书。升级后，无需配置 AI 就能继续使用原有功能。如果从使用临时签名的 v0.9.5 公开安装包升级，macOS 可能再次请求录屏权限。本版本未使用 Apple Developer ID 签名，也未经过 Apple 公证。
 
 1. 先保存需要保留的临时截图，再从菜单栏退出 SnipWeave。
 2. **DMG 安装：**用新版替换「应用程序」里的 SnipWeave，弹出磁盘映像。**Homebrew 安装：**使用上面的升级命令即可。两种方式选其一，不要删除偏好设置。
@@ -65,7 +65,7 @@ open build/release/SnipWeave.app
 
 **多屏截图**：在横屏按 ⇧⌘A 或 ⇧⌘S，可以先把鼠标移到竖屏再框选，反过来也一样。按下鼠标后锁定当前屏幕，其余屏幕恢复正常。选区不能跨越两块屏幕。框选前按 Esc 可退出所有屏幕。
 
-**长截图：** 尽量避开固定栏，只选择滚动内容。等缩略图出现后慢慢下滚，上滚可裁掉多截的部分。点击「结束并编辑」后即可标注整张长图。重复行、空白区域、动画和快速滚动可能造成错拼。高度不再增加时，稍微往回滚再试，分享前请检查成图。上限为 32000 像素高或 4500 万像素。
+**长截图：** 尽量避开固定栏，只选择滚动内容。等缩略图出现后慢慢下滚，上滚可裁掉多截的部分。点击「结束并编辑」后即可标注整张长图。重复行、空白区域、动画和快速滚动可能造成错拼。高度不再增加时，稍微往回滚再试，分享前请检查成图。高度最多 64,000 像素，拼接总量最多 9,000 万像素，先达到的限制生效。超长图建议保存为 PNG。
 
 **Esc 和撤销裁剪：** 在选区内滚动时，按 **Esc** 放弃截图。切到其他软件后，Esc 留给当前软件；回到选区滚动，或点控制栏左侧的状态文字，即可恢复。长截图往回滚多了？在再次下滚拼接前，点「撤销裁剪」，或先点控制栏左侧的状态文字，再按 **⌘Z**。这会恢复本次连续裁剪前的完整长图并停止采集，点「结束并编辑」即可继续。进入编辑器后，**⌘Z** 仍用于撤销标注。
 
@@ -79,7 +79,7 @@ open build/release/SnipWeave.app
 
 - **PNG**：默认格式，保留透明度。
 - **JPEG**：可调画质，透明区域填白。
-- **无损 WebP**：保留透明度，单边最多 16384 像素，超限时可改存 PNG。编码针对纯色界面，照片或渐变可能比 PNG 更大。
+- **无损 WebP**：保留透明度，单边最多 16,384 像素，总量最多 6,400 万像素，超限时可改存 PNG。编码针对纯色界面，照片或渐变可能比 PNG 更大。
 
 ## 可选 AI 功能 · v0.9.8
 
@@ -125,6 +125,7 @@ AI 识别和翻译会把整个选区发给当前服务商，包括标注和长�
 ## 构建和测试
 
 ```sh
+bash Scripts/test-wire.sh     # 单跑 22 项本机回环测试（Python 3），以下两种均已包含
 bash Scripts/test.sh --core   # 合成图拼接测试
 bash Scripts/test.sh          # 完整测试，需要图形登录会话
 bash Scripts/package.sh --preview       # 生成 DMG 和 SHA-256 校验文件到 dist/
@@ -143,3 +144,10 @@ bash Scripts/package.sh --preview       # 生成 DMG 和 SHA-256 校验文件到
 ---
 
 <p align="center"><img src="docs/brand/H8848-Studio.png" width="228" alt="H8848 Studio"></p>
+
+### 构建前负载检查
+
+- `bash build.sh` 在本机构建。依赖 macOS 自带工具及 Xcode 命令行工具的 Python 3。间隔 5 秒取 3 个样本；CPU 忙碌 ≥85%、1 分钟负载 ≥ 逻辑核数或内存压力警告/严重，任一条件命中至少两个样本（可不同指标）即暂停。Swap 变化只供参考。
+- `bash build.sh --compat` 仅做独立的 arm64 编译链接，输出到执行机的 `build/compat.*`，不打包、不开应用、不代替桌面回归。非 CI 下此命令会通过 SSH 别名 mba 只读探测 macOS 15。MBA 繁忙、不可用或未批准，均先检查本机再执行相同编译。编译失败直接报错，不换机掩盖失败。
+- 仅在已审核且明确授权时，单次设置 `WEAVE_APPROVED_SHA` 为完整提交哈希。要求本机工作区干净、本机 HEAD 与 MBA 预置仓库 `~/weave-ci/SnipWeave` 的 HEAD 均为该提交。SnipWeave 还须与 GitHub 官方 main 一致。 不上传源码。CI 不经此入口访问 MBA。
+- 本机繁忙或采样异常时返回 75，查看标准错误的 CPU 和内存排行，确认后手工重跑。轻量回归：`/usr/bin/python3 -B Tests/test_build_load.py`，隔离模拟采样和编译器，不实际施压。

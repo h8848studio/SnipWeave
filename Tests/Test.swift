@@ -4,10 +4,27 @@ import CoreGraphics
 import CoreImage
 import Foundation
 
+func scrollTestContext() -> CGContext {
+  let c = CGContext(
+    data: nil, width: 240, height: 1200, bitsPerComponent: 8, bytesPerRow: 0,
+    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  for y in 0..<1200 {
+    c.setFillColor(gray: CGFloat((y * y / 7 + y * 37) % 251) / 255, alpha: 1)
+    c.fill(CGRect(x: 0, y: y, width: 240, height: 1))
+  }
+  return c
+}
+
 func testJoin() {
   testAIProtocol()
   testSparseRows()
   testScrollRecovery()
+  precondition(Join.fits(width: 1406, height: 64000))
+  precondition(!Join.fits(width: 1406, height: 64001))
+  precondition(Join.fits(width: 1800, height: 50000))
+  precondition(!Join.fits(width: 1800, height: 50001))
+  precondition(WebP.supports(width: 8000, height: 8000))
+  precondition(!WebP.supports(width: 8000, height: 8001))
   precondition(captureAccessDenied(NSError(domain: SCStreamErrorDomain, code: -3801)))
   precondition(!captureAccessDenied(NSError(domain: NSURLErrorDomain, code: -3801)))
   precondition(!captureAccessDenied(NSError(domain: SCStreamErrorDomain, code: -3802)))
@@ -33,13 +50,7 @@ func testJoin() {
     CGRect(x: 120, y: 30, width: 80, height: 60), CGRect(x: 0, y: 0, width: 200, height: 100)])
   precondition(windowTargets(display: CGRect(x: 0, y: 0, width: 200, height: 100), rects: rects)
     == [CGRect(x: 0, y: 30, width: 80, height: 60)])
-  let c = CGContext(
-    data: nil, width: 240, height: 1200, bitsPerComponent: 8, bytesPerRow: 0,
-    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-  for y in 0..<1200 {
-    c.setFillColor(gray: CGFloat((y * y / 7 + y * 37) % 251) / 255, alpha: 1)
-    c.fill(CGRect(x: 0, y: y, width: 240, height: 1))
-  }
+  let c = scrollTestContext()
   let im = c.makeImage()!
   func part(_ n: Int) -> CGImage { im.cropping(to: CGRect(x: 0, y: n, width: 240, height: 600))! }
   var j = Join(part(0))
@@ -360,6 +371,7 @@ func testRender() {
 }
 
 @MainActor func testLocal() async throws {
+  try await testScrollTransitions()
   await Recognition.warmUp()
   setbuf(stdout, nil)
   let c = CGContext(

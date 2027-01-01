@@ -5,12 +5,13 @@ umask 077
 cd "$(dirname "$0")/.."
 f=9A2E43F9F221E5618ECF3CF1B48BE1C564DBBEDD
 [[ "${SNIPWEAVE_SIGN_IDENTITY:-}" == "$f" ]] || { echo "Pinned signing identity required" >&2; exit 1; }
+/usr/bin/python3 -I Scripts/build_load.py
 mkdir -p local
 run=$(mktemp -d "$PWD/local/keychain-qa.XXXXXXXX")
 echo "Test directory: $run"
 id=studio.h8848.snipweave.UpgradeQA-$(uuidgen)
 echo "$id" > "$run/id"
-sed "s/studio.h8848.snipweave/$id/g" Sources/VaultWire.swift >"$run/VaultWire.swift"
+sed "s/studio.h8848.snipweave/$id/g" Sources/keychain/VaultWire.swift >"$run/VaultWire.swift"
 app="$run/Client.app"
 d="$app/Contents/XPCServices/SnipWeaveKeychain.xpc/Contents"
 bin="$app/Contents/MacOS/Client"
@@ -27,10 +28,10 @@ sign() {
   codesign -dvvv "$1" 2>&1 | grep '^CDHash='
 }
 client() {
-  compile Sources/AIConfiguration.swift Sources/AIKeySession.swift Tests/Keychain/Client.swift "$@" -o "$bin"
+  compile Sources/ai/AIConfiguration.swift Sources/ai/AIKeySession.swift Tests/Keychain/Client.swift "$@" -o "$bin"
   sign "$app"
 }
-compile -D SNIPWEAVE_VAULT_SERVER -module-name SnipWeaveKeychain Sources/LoginItems.swift \
+compile -D SNIPWEAVE_VAULT_SERVER -module-name SnipWeaveKeychain Sources/keychain/LoginItems.swift \
   KeychainService/Service.swift -o "$d/MacOS/SnipWeaveKeychain"
 sign "${d%/Contents}"
 client -module-name Before

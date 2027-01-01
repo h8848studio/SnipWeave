@@ -2,6 +2,8 @@ import AppKit
 import ImageIO
 
 func testExport() {
+  testLongBackdrop()
+  testJoinBitmap()
   precondition(FileNaming.name("../a:b-{width}x{height}", width: 123, height: 456) == "-a-b-123x456")
   precondition(FileNaming.name(String(repeating: "图", count: 100), width: 1, height: 1).utf8.count <= 200)
   precondition(FileNaming.name(" ... ", width: 1, height: 1).hasPrefix("SnipWeave-"))
@@ -49,4 +51,51 @@ func testExport() {
     precondition(screen.contains(preview) && !controls.intersects(preview))
   }
   print("PASS: name templates, update parsing, PNG/JPEG/WebP decoding, alpha, display placement")
+}
+
+// Compare the clipped long-image path against the full-canvas reference.
+// Non-opaque content exposes differences in the shadow behind the image.
+private func testLongBackdrop() {
+  let w = 251, h = 4121
+  let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  c.setFillColor(gray: 0.7, alpha: 0.4)
+  c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+  let image = c.makeImage()!
+  for style in 1..<Backdrop.names.count {
+    autoreleasepool {
+      let effect = Backdrop(style: style, padding: 47, radius: 17)
+      let reference = effect.draw(image)!
+      let optimized = effect.draw(image, stitched: true)!
+      precondition(CFEqual(reference.dataProvider!.data!, optimized.dataProvider!.data!),
+                   "Backdrop pixel mismatch: style \(style)")
+    }
+  }
+}
+
+private func testJoinBitmap() {
+  let w = 1024, h = 2049
+  func bitmap(_ space: CGColorSpace) -> CGContext {
+    CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  }
+  let source = bitmap(CGColorSpaceCreateDeviceRGB())
+  for y in 0..<h {
+    source.setFillColor(red: CGFloat(y % 31)/30, green: 0.41, blue: 0.83, alpha: CGFloat(y % 256)/255)
+    source.fill(CGRect(x: 0, y: y, width: w, height: 1))
+  }
+  let image = source.makeImage()!
+  let space = CGColorSpace(name: CGColorSpace.sRGB)!
+  let reference = bitmap(space), target = bitmap(space)
+  let rect = CGRect(x: 0, y: 0, width: w, height: h)
+  reference.draw(image, in: rect)
+  precondition(!copyJoinBitmap(reference.makeImage()!, into: target))
+  // Allocator alignment may require the Quartz fallback.
+  if !copyJoinBitmap(image, into: target) { target.draw(image, in: rect) }
+  let count = reference.bytesPerRow * h
+  precondition(memcmp(reference.data!, target.data!, count) == 0)
+  target.clear(rect)
+  let original = image.dataProvider!.data!
+  precondition(memcmp(reference.data!, CFDataGetBytePtr(original)!, count) == 0)
 }

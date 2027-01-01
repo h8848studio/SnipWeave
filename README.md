@@ -2,7 +2,7 @@
 <h1 align="center">SnipWeave</h1>
 <p align="center"><strong>Scrolled too far? Scroll back to trim.</strong><br>A native Mac screenshot tool with inline annotation, double-click copy and on-device OCR.</p>
 
-<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases"><strong>Download preview &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/h8848studio/SnipWeave/releases"><strong>Download &amp; checksum</strong></a> · <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">MIT</a></p>
 
 ![Scroll down to extend a 420 px capture to 1,380 px, then back up to trim it to 1,060 px](docs/demos/scroll.gif)
 
@@ -17,13 +17,13 @@
 
 ## Try it
 
-**v0.9.9 (Build 56)** fixes a launch crash during OCR warm-up on macOS 15. [Download the Apple silicon preview](https://github.com/h8848studio/SnipWeave/releases/tag/v0.9.9).
+**v1.0.0 (Build 57)** is the first stable release. Scroll back to trim a long capture, undo a trim, or keep the last good image if a display disconnects. Local OCR works without an API key. [Download the Apple silicon release](https://github.com/h8848studio/SnipWeave/releases/tag/v1.0.0).
 
 **Local OCR:** Select an area and press **O** to read text on your Mac. No key needed. For Chinese ↔ English translation, configure a vision model in **Settings → AI** and choose **Text Translation**. Only AI OCR and translation send the full selection to your provider.
 
 **Long-image OCR** checks overlapping sections for missed lines. Select an area and press **O**. Copy the first result immediately, or wait while SnipWeave checks for skipped lines. If the result changes, choose **Show original text** to compare. **⌘C** copies selected text; with nothing selected it copies everything and closes the capture, just like Return. Check numbers and URLs against the screenshot before using them.
 
-**Apple silicon only (M1 or later, ARM64) · macOS 14+.** Apple has not notarized this preview, so macOS may block it.
+**Apple silicon only (M1 or later, ARM64) · macOS 14+.** Apple has not notarized this release, so macOS may block it.
 
 Install via the [Homebrew tap](https://github.com/h8848studio/homebrew-tap). If you installed manually, quit the app and move the old copy out of Applications first.
 
@@ -35,9 +35,9 @@ Already installed via Homebrew? Run `brew update && brew upgrade --cask snipweav
 
 **If macOS blocks launch:** Homebrew can finish installing even if macOS cannot verify the app. This is separate from screen recording access. Check the source and SHA-256 before deciding whether to open it. Do not disable Gatekeeper.
 
-### Upgrading to v0.9.9
+### Upgrading to v1.0.0
 
-v0.9.9 keeps the bundle ID and fixed self-signed certificate used in v0.9.6–v0.9.8. You can keep using the existing tools without configuring AI. If you’re upgrading from the ad hoc signed v0.9.5 DMG, macOS may ask for screen recording access again. This preview is not signed with an Apple Developer ID or notarized.
+v1.0.0 keeps the bundle ID and fixed self-signed certificate used in v0.9.6–v0.9.9. You can keep using the existing tools without configuring AI. If you’re upgrading from the ad hoc signed v0.9.5 DMG, macOS may ask for screen recording access again. This release is not signed with an Apple Developer ID or notarized.
 
 1. Save any temporary captures you need, then quit SnipWeave from the menu bar.
 2. **DMG:** replace SnipWeave in Applications and eject the disk image. **Homebrew:** run the upgrade command above instead. Don't use both methods or delete your preferences.
@@ -65,7 +65,7 @@ Quit older copies first. Look for the framed **S** in the menu bar. Grant SnipWe
 
 **Multiple displays:** Press ⇧⌘A or ⇧⌘S on one display, then move to another before dragging. The first mouse press locks the capture to that display and dismisses the other overlays. A selection cannot span displays. Press Esc before selecting to cancel everywhere.
 
-**Scrolling:** Select just the moving content, excluding fixed bars. Wait for the preview, then scroll down slowly. Scroll back up to trim. Choose **Finish & Edit** to annotate the full image. Repetitive rows, animation, blank areas and fast jumps can cause mismatches. If the height stops growing, scroll back slightly. Check the result before sharing. The limit is 32,000 pixels high or 45 megapixels.
+**Scrolling:** Select just the moving content, excluding fixed bars. Wait for the preview, then scroll down slowly. Scroll back up to trim. Choose **Finish & Edit** to annotate the full image. Repetitive rows, animation, blank areas and fast jumps can cause mismatches. If the height stops growing, scroll back slightly. Check the result before sharing. Scrolling captures are limited to 64,000 pixels in height and 90 megapixels in total, whichever comes first. Use PNG for very long captures.
 
 **Esc and Undo Trim:** Press **Esc** to discard the capture while scrolling inside the selection. After switching apps, scroll in the selection again or click the capture bar’s status text to resume using Esc. Scroll up too far? Click **Undo Trim** before scrolling down again, or click the status text on the left of the capture bar and press **⌘Z**. This restores the entire last trim and stops sampling. Click **Finish & Edit** to keep it. In the editor, **⌘Z** still undoes annotations.
 
@@ -79,7 +79,7 @@ Quit older copies first. Look for the framed **S** in the menu bar. Grant SnipWe
 
 - **PNG** (default) preserves transparency.
 - **JPEG** has adjustable quality and flattens transparent regions onto white.
-- **Lossless WebP** preserves transparency, with a maximum of 16,384 pixels per side. Oversized captures offer PNG instead. This simple encoder favors flat UI areas; photos or gradients may be larger than PNG.
+- **Lossless WebP** preserves transparency, with limits of 16,384 pixels per side and 64 megapixels overall. Oversized captures offer PNG instead. This simple encoder favors flat UI areas; photos or gradients may be larger than PNG.
 
 ## Optional AI · v0.9.8
 
@@ -125,6 +125,7 @@ If you tested v0.9.8 before Build 53 and saved keys, macOS may ask once per save
 ## Development
 
 ```sh
+bash Scripts/test-wire.sh     # only the 22 loopback cases (Python 3); included in both suites
 bash Scripts/test.sh --core   # synthetic stitching tests
 bash Scripts/test.sh          # also exercises UI and Vision in a graphical session
 bash Scripts/package.sh --preview       # builds a DMG and SHA-256 file in dist/

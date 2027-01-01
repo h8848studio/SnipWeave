@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 — Stable (Build 59)
+
+- Fix update checks: compare numeric versions first, then the build number in the official release title for matching versions. Both 1.0.0 builds can discover this new version.
+- Extend regression coverage for pending saves, history clearing, display capture and late AI responses. No new features.
+
 ## 1.0.0 — History fix (Build 58)
 
 - Clearing or disabling history invalidates pending history entries without cancelling the file save. Use the `build58` DMG. The original tag and Build 57 downloads are unchanged.

@@ -17,7 +17,7 @@
 
 ## Try it
 
-**v1.0.0 (Build 58)** prevents a pending save from adding a screenshot back after you clear or disable history. Choose the DMG with `build58` in its name. Scroll back to trim a long capture, undo a trim, or keep the last good image if a display disconnects. Local OCR works without an API key. [Download the Apple silicon release](https://github.com/h8848studio/SnipWeave/releases/tag/v1.0.0).
+**v1.0.1 (Build 59)** fixes update detection. The version number takes priority, with the build number used only for matching versions. Scroll back to trim a long capture, undo a trim, or keep the last good image if a display disconnects. Local OCR works without an API key. [Download the Apple silicon release](https://github.com/h8848studio/SnipWeave/releases/tag/v1.0.1).
 
 **Local OCR:** Select an area and press **O** to read text on your Mac. No key needed. For Chinese ↔ English translation, configure a vision model in **Settings → AI** and choose **Text Translation**. Only AI OCR and translation send the full selection to your provider.
 
@@ -35,9 +35,9 @@ Already installed via Homebrew? Run `brew update && brew upgrade --cask snipweav
 
 **If macOS blocks launch:** Homebrew can finish installing even if macOS cannot verify the app. This is separate from screen recording access. Check the source and SHA-256 before deciding whether to open it. Do not disable Gatekeeper.
 
-### Upgrading to v1.0.0
+### Upgrading to v1.0.1
 
-v1.0.0 keeps the bundle ID and fixed self-signed certificate used in v0.9.6–v0.9.9. You can keep using the existing tools without configuring AI. If you’re upgrading from the ad hoc signed v0.9.5 DMG, macOS may ask for screen recording access again. This release is not signed with an Apple Developer ID or notarized.
+v1.0.1 keeps the bundle ID and fixed self-signed certificate used in v0.9.6–v1.0.0. You can keep using the existing tools without configuring AI. If you’re upgrading from the ad hoc signed v0.9.5 DMG, macOS may ask for screen recording access again. This release is not signed with an Apple Developer ID or notarized.
 
 1. Save any temporary captures you need, then quit SnipWeave from the menu bar.
 2. **DMG:** replace SnipWeave in Applications and eject the disk image. **Homebrew:** run the upgrade command above instead. Don't use both methods or delete your preferences.

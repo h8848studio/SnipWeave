@@ -96,8 +96,32 @@ enum ReleaseInfo {
     guard parts.count == 3, parts.allSatisfy({ !$0.isEmpty && $0.count < 10 && $0.allSatisfy { $0.isASCII && $0.isNumber } }) else { return nil }
     return parts.compactMap { Int($0) }
   }
-  struct Release: Decodable { let tag_name: String }
-  static func latest(_ slug: String) async throws -> String {
+  struct Release: Decodable {
+    let tag_name: String
+    let name: String?
+
+    // The stable release title is "SnipWeave vX.Y.Z · Build N (Apple silicon)".
+    // Never infer a build from unrelated numbers, notes or old attachments.
+    var build: Int? {
+      let prefix = "SnipWeave " + tag_name + " · Build "
+      guard let name, name.hasPrefix(prefix) else { return nil }
+      let suffix = name.dropFirst(prefix.count)
+      let digits = suffix.prefix { $0.isASCII && $0.isNumber }
+      guard !digits.isEmpty, ["", " (Apple silicon)"].contains(String(suffix.dropFirst(digits.count))),
+            let value = Int(digits), value > 0 else { return nil }
+      return value
+    }
+
+    func updateLabel(version localVersion: String, build localBuild: String?) throws -> String? {
+      guard let local = ReleaseInfo.version(localVersion), let remote = ReleaseInfo.version(tag_name)
+      else { throw URLError(.cannotParseResponse) }
+      if local != remote { return local.lexicographicallyPrecedes(remote) ? tag_name : nil }
+      guard let remoteBuild = build, let localBuild, let current = Int(localBuild),
+            remoteBuild > current else { return nil }
+      return tag_name + " · Build " + String(remoteBuild)
+    }
+  }
+  static func latest(_ slug: String) async throws -> Release {
     guard valid(slug), let url = URL(string: "https://api.github.com/repos/\(slug)/releases/latest")
       else { throw URLError(.badURL) }
     let session = URLSession(configuration: .ephemeral)
@@ -106,7 +130,7 @@ enum ReleaseInfo {
     request.setValue("SnipWeave/" + appVersion, forHTTPHeaderField: "User-Agent")
     let (data, response) = try await session.data(for: request)
     guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-    return try JSONDecoder().decode(Release.self, from: data).tag_name
+    return try JSONDecoder().decode(Release.self, from: data)
   }
 }
 extension App {
@@ -118,10 +142,10 @@ extension App {
     Task { @MainActor in
       defer { checking = false }
       do {
-        let tag = try await ReleaseInfo.latest(repo)
-        guard let remote = ReleaseInfo.version(tag), let local = ReleaseInfo.version(appVersion)
-        else { throw URLError(.cannotParseResponse) }
-        guard local.lexicographicallyPrecedes(remote) else { alert(L("update.current")); return }
+        let release = try await ReleaseInfo.latest(repo)
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        guard let tag = try release.updateLabel(version: appVersion, build: build)
+        else { alert(L("update.current")); return }
         let a = NSAlert()
         a.messageText = L("update.available") + tag
         a.addButton(withTitle: L("update.view"))

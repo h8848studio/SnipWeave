@@ -27,12 +27,18 @@ final class ExportCoordinator {
   private var drain = ExportDrain()
   private let queue = DispatchQueue(label: "SnipWeave.Export", qos: .userInitiated)
   private let record: (CGImage, Data) -> Void
-  private let keepsHistory: () -> Bool
+  private let historyGeneration: () -> UInt64?
   var isIdle: Bool { drain.pending == 0 }
 
-  init(keepsHistory: @escaping () -> Bool, record: @escaping (CGImage, Data) -> Void) {
-    self.keepsHistory = keepsHistory
+  init(historyGeneration: @escaping () -> UInt64?, record: @escaping (CGImage, Data) -> Void) {
+    self.historyGeneration = historyGeneration
     self.record = record
+  }
+
+  // Main queue only. A late completion may finish the file but not refill cleared history.
+  func recordSavedImage(_ image: CGImage, _ bytes: Data, generation: UInt64) {
+    guard historyGeneration() == generation else { return }
+    record(image, bytes)
   }
 
   func terminationReply() -> NSApplication.TerminateReply {
@@ -68,7 +74,7 @@ final class ExportCoordinator {
     guard panel.runModal() == .OK, let url = panel.url else { return }
     let quality = pref.object(forKey: "jpegQuality") as? Double ?? 0.9
     let chosen = format
-    let history = keepsHistory()
+    let generation = historyGeneration()
     let token = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: L("export.title"))
     drain.begin()
     queue.async { [self] in
@@ -84,10 +90,12 @@ final class ExportCoordinator {
             throw CocoaError(.fileWriteUnknown)
           }
           try data.write(to: url, options: .atomic)
-          return chosen == .png && history ? data : nil
+          return chosen == .png && generation != nil ? data : nil
         }
-        if history, let bytes = png ?? OutputFormat.png.encode(image) {
-          DispatchQueue.main.async { [self] in record(image, bytes) }
+        if let generation, let bytes = png ?? OutputFormat.png.encode(image) {
+          DispatchQueue.main.async { [self] in
+            recordSavedImage(image, bytes, generation: generation)
+          }
         }
       } catch {
         DispatchQueue.main.async { alert(error.localizedDescription) }

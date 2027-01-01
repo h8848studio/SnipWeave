@@ -103,7 +103,7 @@ final class App: NSObject, NSApplicationDelegate {
     exports.terminationReply()
   }
   lazy var exports: ExportCoordinator = ExportCoordinator(
-    keepsHistory: { [weak self] in (self?.shelf.limit ?? 0) > 0 },
+    historyGeneration: { [weak self] in self?.shelf.recordingGeneration },
     record: { [weak self] in self?.record($0, $1) })
   @objc func quitApp() { NSApp.terminate(nil) }
   @objc func login() {

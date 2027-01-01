@@ -21,7 +21,14 @@ struct CaptureShelf {
     let title: String
   }
   private(set) var entries: [Entry] = []
-  var limit: Int = 0 { didSet { trim() } }
+  // Clearing history must invalidate pending saves even if the shelf is empty.
+  private var generation: UInt64 = 0
+  var recordingGeneration: UInt64? { limit > 0 ? generation : nil }
+  var limit: Int = 0 {
+    didSet {
+      if limit <= 0 { clear() } else { trim() }
+    }
+  }
   private mutating func trim() {
     while !entries.isEmpty
       && (entries.count > limit || entries.reduce(0, { $0 + $1.png.count }) > 96 * 1024 * 1024)
@@ -29,7 +36,10 @@ struct CaptureShelf {
       entries.removeLast()
     }
   }
-  mutating func clear() { entries.removeAll() }
+  mutating func clear() {
+    generation &+= 1
+    entries.removeAll()
+  }
   mutating func insert(_ im: CGImage, png: Data) {
     guard limit > 0, png.count <= 96 * 1024 * 1024 else { return }
     if entries.first?.png == png { return }

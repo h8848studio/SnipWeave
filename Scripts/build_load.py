@@ -166,6 +166,10 @@ def run(compat):
         log(f'{reason}，回退到本机；MBA macOS 15 未验证')
     samples = probe(False)
     if not samples or busy(samples):
+        # CI alone also matches private machines. Only GitHub-hosted runners opt out.
+        if os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('RUNNER_ENVIRONMENT') == 'github-hosted':
+            log('GitHub 托管运行器：' + ('高负载' if samples else '采样状态未知') + '，仅记录，继续构建')
+            return compile_check(False) if compat else 0
         log('暂停构建：本机' + ('高负载' if samples else '状态未知'))
         report()
         return 75

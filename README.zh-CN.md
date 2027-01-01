@@ -147,6 +147,8 @@ bash Scripts/package.sh --preview       # 生成 DMG 和 SHA-256 校验文件到
 
 ### 构建前负载检查
 
+GitHub Actions 仅手动运行：Actions → macOS → Run workflow。推送和 PR 不触发。仅 GitHub 托管运行器在高负载或采样异常时记录日志并继续；本机、MBA 和自托管运行器保持原检查。编译、测试或打包出错仍然失败。工作流只验证预览包，不发布。
+
 - `bash build.sh` 在本机构建。依赖 macOS 自带工具及 Xcode 命令行工具的 Python 3。间隔 5 秒取 3 个样本；CPU 忙碌 ≥85%、1 分钟负载 ≥ 逻辑核数或内存压力警告/严重，任一条件命中至少两个样本（可不同指标）即暂停。Swap 变化只供参考。
 - `bash build.sh --compat` 仅做独立的 arm64 编译链接，输出到执行机的 `build/compat.*`，不打包、不开应用、不代替桌面回归。非 CI 下此命令会通过 SSH 别名 mba 只读探测 macOS 15。MBA 繁忙、不可用或未批准，均先检查本机再执行相同编译。编译失败直接报错，不换机掩盖失败。
 - 仅在已审核且明确授权时，单次设置 `WEAVE_APPROVED_SHA` 为完整提交哈希。要求本机工作区干净、本机 HEAD 与 MBA 预置仓库 `~/weave-ci/SnipWeave` 的 HEAD 均为该提交。SnipWeave 还须与 GitHub 官方 main 一致。 不上传源码。CI 不经此入口访问 MBA。

@@ -498,6 +498,26 @@ func testRender() {
   precondition(shelf.entries.count == 1 && shelf.entries.first?.png == other)
   shelf.limit = 0
   precondition(shelf.entries.isEmpty)
+  // Deliver postponed save completions in a deterministic order, without disk I/O.
+  let saves = ExportCoordinator(historyGeneration: { shelf.recordingGeneration },
+                                record: { shelf.insert($0, png: $1) })
+  precondition(shelf.recordingGeneration == nil)
+  shelf.limit = 5
+  let beforeClear = shelf.recordingGeneration!
+  shelf.clear()
+  saves.recordSavedImage(page, png, generation: beforeClear)
+  precondition(shelf.entries.isEmpty)
+  let beforeDisable = shelf.recordingGeneration!
+  shelf.limit = 0
+  shelf.limit = 5
+  saves.recordSavedImage(red, other, generation: beforeDisable)
+  precondition(shelf.entries.isEmpty)
+  let current = shelf.recordingGeneration!
+  shelf.limit = 10
+  saves.recordSavedImage(page, png, generation: current)
+  saves.recordSavedImage(red, other, generation: beforeClear)
+  precondition(shelf.entries.count == 1 && shelf.entries.first?.png == png)
+  print("PASS history: clear and disable invalidate stale save completions")
   let menu = NSMenu()
   app.setupShelf(menu)
   precondition(menu.items.first?.submenu === app.shelfMenu)

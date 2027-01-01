@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0 — History fix (Build 58)
+
+- Clearing or disabling history invalidates pending history entries without cancelling the file save. Use the `build58` DMG. The original tag and Build 57 downloads are unchanged.
+
 ## 1.0.0 — Stable (Build 57)
 
 - Protect new captures from late frames after cancellation. Keep the last good stitch when sampling is interrupted.

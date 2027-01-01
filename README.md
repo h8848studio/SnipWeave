@@ -17,7 +17,7 @@
 
 ## Try it
 
-**v1.0.0 (Build 57)** is the first stable release. Scroll back to trim a long capture, undo a trim, or keep the last good image if a display disconnects. Local OCR works without an API key. [Download the Apple silicon release](https://github.com/h8848studio/SnipWeave/releases/tag/v1.0.0).
+**v1.0.0 (Build 58)** prevents a pending save from adding a screenshot back after you clear or disable history. Choose the DMG with `build58` in its name. Scroll back to trim a long capture, undo a trim, or keep the last good image if a display disconnects. Local OCR works without an API key. [Download the Apple silicon release](https://github.com/h8848studio/SnipWeave/releases/tag/v1.0.0).
 
 **Local OCR:** Select an area and press **O** to read text on your Mac. No key needed. For Chinese ↔ English translation, configure a vision model in **Settings → AI** and choose **Text Translation**. Only AI OCR and translation send the full selection to your provider.
 
